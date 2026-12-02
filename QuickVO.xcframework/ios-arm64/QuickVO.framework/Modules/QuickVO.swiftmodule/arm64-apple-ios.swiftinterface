@@ -1198,6 +1198,7 @@ public enum RoomSubscribeDisposition : Swift::Sendable, Swift::Equatable {
   case sent
   case queued
   case dropped
+  case overBudget
   public static func == (a: QuickVO::RoomSubscribeDisposition, b: QuickVO::RoomSubscribeDisposition) -> Swift::Bool
   public func hash(into hasher: inout Swift::Hasher)
   public var hashValue: Swift::Int {
