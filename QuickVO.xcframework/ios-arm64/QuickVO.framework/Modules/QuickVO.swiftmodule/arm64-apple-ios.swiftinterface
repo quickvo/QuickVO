@@ -985,8 +985,12 @@ public struct RTCReconnectPolicy : Swift::Sendable {
   public var episodeMaxSeconds: Swift::Double
   public var socketConnectTimeoutSeconds: Swift::Double
   public var socketStableRedialSeconds: Swift::Double
+  public var socketCloseSettleSeconds: Swift::Double
+  public var socketLateCloseQuietSeconds: Swift::Double
+  public var socketFastDialBudget: Swift::Int
+  public var socketSlowRetrySeconds: [Swift::Double]
   public var suspensionGapSeconds: Swift::Double
-  public init(gracePeriodSeconds: Swift::Double = 3.0, quickRecoverTimeoutSeconds: Swift::Double = 5.0, rebuildTimeoutSeconds: Swift::Double = 5.0, relayTimeoutSeconds: Swift::Double = 40.0, maxRebuildAttempts: Swift::Int = 1, rebuildDeadlineSeconds: Swift::Double = 40.0, socketReadyTimeoutSeconds: Swift::Double = 5.0, subscribeRetryMaxAttempts: Swift::Int = 3, subscribeRetryBackoffSeconds: [Swift::Double] = [2, 2, 4], socketPongTimeoutMisses: Swift::Int = 3, socketReconnectBackoffSeconds: [Swift::Double] = [0, 1, 2, 4, 8], socketReconnectTimeoutSeconds: Swift::Double = 41.0, relayFirstOnNetworkChange: Swift::Bool = false, socketConnectTimeoutSeconds: Swift::Double = 10.0, episodeMaxSeconds: Swift::Double = 40.0, suspensionGapSeconds: Swift::Double = 5.0, socketStableRedialSeconds: Swift::Double = 15.0)
+  public init(gracePeriodSeconds: Swift::Double = 3.0, quickRecoverTimeoutSeconds: Swift::Double = 5.0, rebuildTimeoutSeconds: Swift::Double = 5.0, relayTimeoutSeconds: Swift::Double = 40.0, maxRebuildAttempts: Swift::Int = 1, rebuildDeadlineSeconds: Swift::Double = 40.0, socketReadyTimeoutSeconds: Swift::Double = 5.0, subscribeRetryMaxAttempts: Swift::Int = 3, subscribeRetryBackoffSeconds: [Swift::Double] = [2, 2, 4], socketPongTimeoutMisses: Swift::Int = 3, socketReconnectBackoffSeconds: [Swift::Double] = [0, 1, 2, 4, 8], socketReconnectTimeoutSeconds: Swift::Double = 41.0, relayFirstOnNetworkChange: Swift::Bool = false, socketConnectTimeoutSeconds: Swift::Double = 10.0, episodeMaxSeconds: Swift::Double = 40.0, suspensionGapSeconds: Swift::Double = 5.0, socketStableRedialSeconds: Swift::Double = 15.0, socketCloseSettleSeconds: Swift::Double = 5.0, socketLateCloseQuietSeconds: Swift::Double = 20.0, socketFastDialBudget: Swift::Int = 2, socketSlowRetrySeconds: [Swift::Double] = [30, 60])
   public func socketReconnectBackoff(forAttempt attempt: Swift::Int) -> Swift::Double
   public func subscribeRetryBackoff(forAttempt attempt: Swift::Int) -> Swift::Double
 }
