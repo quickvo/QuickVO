@@ -553,6 +553,8 @@ public enum ReconnectEvent : Swift::Sendable {
   case socket(QuickVO::SocketHealth)
   case networkType(QuickVO::ReconnectNetworkType)
   case heartbeat
+  case signalingInbound
+  case foreground
 }
 public enum ReconnectNetworkType : Swift::Sendable, Swift::Equatable, Swift::CustomStringConvertible {
   case wifi

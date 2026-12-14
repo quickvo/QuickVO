@@ -1516,6 +1516,12 @@ public enum ConnectError: RoomError {
 
 ## 版本与迁移
 
+**1.8.18-14：** 信令断开后不再因为媒体还连着就把重连无限挂起。从最后一次信令入站起，前 30 秒按 0、1、2、4、8 秒退避重拨；满 30 秒仍无入站则每 2 秒一拨，第一拨复用当前 socket 对象，之后新建对象，握手头 `sg` 保持这次进房的第一个值。满 40 秒仍未恢复，无论 ICE 是否还 up，都 `quitRoom`，然后 `roomError(.disConnected)`、`roomStatus(.disConnect)`、`didClose(.disconnected)`。这 40 秒的重试过程中，媒体仍 up 时 `roomStatus` 保持 `.connected`。请 **exact 锁定 `1.8.18-14`**。
+
+```swift
+.package(url: "https://github.com/quickvo/QuickVO.git", exact: "1.8.18-14")
+```
+
 **1.8.18-13：** 可以设置音频抖动缓冲的最大包数。进房前写 `RTCRoomConfig.config.audioJitterBufferMaxPackets = 500`。`-1` 是默认，保持 WebRTC 库自己的初始值。`20...1000` 原样生效，更小抬到 20，更大收到 1000。离会不会清掉这个值；`RTCEngine.destroy()` 恢复 `-1`。新建连接时生效，已有连接的 ICE 重启仍用创建时的值。日志是 `[webrtc] audio_jitter_buffer_max_packets=`。用法见[音频抖动缓冲](#音频抖动缓冲)。请 **exact 锁定 `1.8.18-13`**。
 
 ```swift
