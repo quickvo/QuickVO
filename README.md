@@ -690,6 +690,7 @@ public final class RTCRoomConfig {
     public var audio: RoomAudioCaptureConfig
     public var reconnectPolicy: RTCReconnectPolicy
     public var rtcStatsDataChannelPreferenceSeconds: TimeInterval    // 默认 1.0
+    public var audioJitterBufferMaxPackets: Int                      // 默认 -1，见下文
 }
 ```
 
@@ -735,6 +736,27 @@ public struct RoomVideoCropping {
 **降噪（`noiseSuppression`）可在通话中切换**：赋值会按当前 Bool 重建共享采集 source，并用同一个 `trackId` 换到已有 sender 上（不 `addTransceiver`、不重新协商）。对端可能先短暂听不到再恢复。也可调用 `RTCEngine.setNoiseSuppression(_:)`，与写这个 Bool 等价。只影响本端上行（别人听你），并且不关闭系统 Voice Processing——关掉也不是原声麦。未建轨时只记配置，下次建轨生效。
 
 `echoCancellation` 与 `autoGainControl` 仍在音频轨创建时绑定，通话中改动要等下次建轨（例如下次入会）才生效。要生效就在第一次 `join` 之前设置。
+
+### 音频抖动缓冲
+
+`audioJitterBufferMaxPackets` 是收下来的音频在 NetEq 里最多能攒多少包。数值越大，抗抖动越强，延迟也更有机会抬高；数值越小，延迟更低，弱网时更容易卡。这是缓冲上限，不是固定延迟。
+
+| 取值 | 行为 |
+| --- | --- |
+| `-1`（默认） | 保持当前 WebRTC 库自己的初始值 |
+| `20...1000` | 原样写入。弱网可以先试 `500` |
+| 小于 `20` 且不是 `-1` | 按 `20` 写入 |
+| 大于 `1000` | 按 `1000` 写入 |
+
+在进房前设置。同一 `RTCEngine` 里，之后每次新建的连接都用这个值，直到再改，或调用 `RTCEngine.destroy()`。离会、未入会时关掉预览，都不会把它清回 `-1`。`destroy()` 会写回 `-1`。
+
+```swift
+RTCRoomConfig.config.audioJitterBufferMaxPackets = 500
+```
+
+只在新建 PeerConnection 时生效：进房、进房重试、SFU 全量重建、新建 P2P。已经连上的那条连接做 ICE 重启时，仍用它创建时的值，不会因为中途改了这个属性而失败。确认是否写上，看日志 `[webrtc] audio_jitter_buffer_max_packets=`。
+
+从 **1.8.18-13** 起提供。请 exact 锁定该版本，见[版本与迁移](#版本与迁移)。
 
 ### 房间级音量回调
 
@@ -1493,6 +1515,12 @@ public enum ConnectError: RoomError {
 ---
 
 ## 版本与迁移
+
+**1.8.18-13：** 可以设置音频抖动缓冲的最大包数。进房前写 `RTCRoomConfig.config.audioJitterBufferMaxPackets = 500`。`-1` 是默认，保持 WebRTC 库自己的初始值。`20...1000` 原样生效，更小抬到 20，更大收到 1000。离会不会清掉这个值；`RTCEngine.destroy()` 恢复 `-1`。新建连接时生效，已有连接的 ICE 重启仍用创建时的值。日志是 `[webrtc] audio_jitter_buffer_max_packets=`。用法见[音频抖动缓冲](#音频抖动缓冲)。请 **exact 锁定 `1.8.18-13`**。
+
+```swift
+.package(url: "https://github.com/quickvo/QuickVO.git", exact: "1.8.18-13")
+```
 
 **1.8.15-1 是预发布，不是当前稳定版。** 稳定版仍是 **1.8.14**。`from: "1.8.14"` 停在 1.8.14，不会升到 `1.8.15-1`。要这一包请 **exact 锁定 `1.8.15-1`**。
 

@@ -1855,6 +1855,8 @@ final public class RTCRoomConfig {
   final public var rtcStatsDataChannelPreferenceSeconds: Foundation::TimeInterval
   public static let defaultRtcStatsDataChannelPreferenceSeconds: Swift::Double
   final public var forwardingWatchdog: QuickVO::RTCForwardingWatchdogConfig
+  public static let defaultAudioJitterBufferMaxPackets: Swift::Int
+  final public var audioJitterBufferMaxPackets: Swift::Int
   public init(video: QuickVO::RoomVideoCaptureConfig = RTCRoomConfig.defaultVideo, audio: QuickVO::RoomAudioCaptureConfig = RTCRoomConfig.defaultAudio, reconnectPolicy: QuickVO::RTCReconnectPolicy = RTCReconnectPolicy(), rtcStatsDataChannelPreferenceSeconds: Foundation::TimeInterval = RTCRoomConfig.defaultRtcStatsDataChannelPreferenceSeconds, forwardingWatchdog: QuickVO::RTCForwardingWatchdogConfig = RTCForwardingWatchdogConfig())
   @objc deinit
 }
