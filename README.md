@@ -1516,6 +1516,12 @@ public enum ConnectError: RoomError {
 
 ## 版本与迁移
 
+**1.8.18-15：** 静音进房后第一次开麦，以及麦已经开着时的 `track_inactive`，都会换一条新的麦克风发送端，房间通知里的 track name 换成这条新轨。已经订上这条麦的订阅方用通知里的新名字重拉，mid 仍是自己的接收 m-line。之后的关麦、再开麦留在这一条上，不再换名。麦还关着时的 `track_inactive` 仍只补静音，不换名。请 **exact 锁定 `1.8.18-15`**。
+
+```swift
+.package(url: "https://github.com/quickvo/QuickVO.git", exact: "1.8.18-15")
+```
+
 **1.8.18-14：** 信令断开后不再因为媒体还连着就把重连无限挂起。从最后一次信令入站起，前 30 秒按 0、1、2、4、8 秒退避重拨；满 30 秒仍无入站则每 2 秒一拨，第一拨复用当前 socket 对象，之后新建对象，握手头 `sg` 保持这次进房的第一个值。满 40 秒仍未恢复，无论 ICE 是否还 up，都 `quitRoom`，然后 `roomError(.disConnected)`、`roomStatus(.disConnect)`、`didClose(.disconnected)`。这 40 秒的重试过程中，媒体仍 up 时 `roomStatus` 保持 `.connected`。请 **exact 锁定 `1.8.18-14`**。
 
 ```swift
