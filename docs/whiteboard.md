@@ -1,4 +1,4 @@
-# 白板接入（1.8.19-1）
+# 白板接入（1.8.19-2）
 
 一场会议只有一块白板。房间信令决定这块板在不在；画布是 `RTCWhiteboardView`。手指画在这个视图上，工具按钮由接入方自己做，调用视图上的方法。
 
@@ -19,6 +19,8 @@ RTCEngine.create(
 // 地址晚到时：
 RTCEngine.engine.configure(whiteboardURL: collaboration, whiteboardPageURL: page)
 ```
+
+`whiteboardURL` 传会议信令地址，例如 `wss://sdk.uatplay.cc/websocket`。画布只取协议和主机，自己连接 `wss://{host}/websocket/whiteboard`。不要先拼成白板路径。
 
 `join` 把当时的两份地址抄进 `room.whiteboardURL` 和 `room.whiteboardPageURL`，这场会不再变。进房之后再 `configure`，要下一场 `join` 才生效。没配时房间仍能进入，对应字符串为空，这时 `attach` 会失败。
 
@@ -56,10 +58,14 @@ board.delegate = self
 container.addSubview(board)
 // 约束铺满你留给画布的区域。工具条放在这个视图外面。
 
-try await board.attach(to: room, nickname: name, sdkToken: token, canWrite: true)
+try await board.attach(to: room, nickname: name, sdkToken: token, canWrite: true, role: .writer)
 ```
 
-`attach` 使用 `room.whiteboardId`、`room.whiteboardURL`、引擎里的 `appId` 和本端用户 id。昵称、SDK JWT、能不能画由接入方传入。
+`attach` 使用 `room.whiteboardId`、`room.whiteboardURL`、引擎里的 `appId` 和本端用户 id。昵称、SDK JWT、`role`、能不能画由接入方传入。
+
+`role` 是中继角色：`.writer` 或 `.viewer`。观众不能画，`canWrite` 对观众无效。写手和观众互换调用 `setRole(_:canWrite:)`，它会重新进房。`setWriteEnabled` 只关本机下笔，不改变角色，也不能把观众变成写手。角色不从 token 推断；token 仍可传入，空字符串会被省略。
+
+画布挂载完成后推送 `boardReady`，SDK 以此进入协作连接。没收到时才轮询 `isBoardReady`。
 
 遮罩会盖到协作连接成功。`whiteboardDidBecomeReady` 之后才能切工具。加载失败时视图上有 Reload，也可以再调 `reload()`。`reload` 不会重新 `create` 或 `join`。
 

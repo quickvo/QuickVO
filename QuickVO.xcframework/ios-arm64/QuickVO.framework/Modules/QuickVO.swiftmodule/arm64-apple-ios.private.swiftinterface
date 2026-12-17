@@ -1569,6 +1569,15 @@ public typealias RTCViewType = UIKit::UIView
   @_Concurrency::MainActor @preconcurrency open func performLayout()
   @objc deinit
 }
+public enum RTCWhiteboardRole : Swift::String, Swift::Sendable {
+  case writer
+  case viewer
+  public init?(rawValue: Swift::String)
+  public typealias RawValue = Swift::String
+  public var rawValue: Swift::String {
+    get
+  }
+}
 public enum RTCWhiteboardTool : Swift::String, Swift::Sendable, Swift::CaseIterable {
   case select, move, rect, rhombus, circle, arrow, line, pen, text, image, eraser
   public init?(rawValue: Swift::String)
@@ -1656,7 +1665,7 @@ public enum RTCWhiteboardError : Foundation::LocalizedError {
   }
   @_Concurrency::MainActor @objc override dynamic public init(frame: CoreFoundation::CGRect)
   @_Concurrency::MainActor @objc required dynamic public init?(coder: Foundation::NSCoder)
-  @_Concurrency::MainActor final public func attach(to room: QuickVO::RTCRoom, nickname: Swift::String, sdkToken: Swift::String, canWrite: Swift::Bool) async throws
+  @_Concurrency::MainActor final public func attach(to room: QuickVO::RTCRoom, nickname: Swift::String, sdkToken: Swift::String, canWrite: Swift::Bool, role: QuickVO::RTCWhiteboardRole = .writer) async throws
   @_Concurrency::MainActor final public func detach()
   @_Concurrency::MainActor final public func setTool(_ tool: QuickVO::RTCWhiteboardTool) async throws
   @_Concurrency::MainActor final public func setPen(color: Swift::String, width: Swift::Double) async throws
@@ -1672,6 +1681,7 @@ public enum RTCWhiteboardError : Foundation::LocalizedError {
   @_Concurrency::MainActor final public func canRedo() async throws -> Swift::Bool
   @_Concurrency::MainActor final public func canClear() async throws -> Swift::Bool
   @_Concurrency::MainActor final public func setWriteEnabled(_ enabled: Swift::Bool) async throws
+  @_Concurrency::MainActor final public func setRole(_ role: QuickVO::RTCWhiteboardRole, canWrite: Swift::Bool = true) async throws
   @_Concurrency::MainActor final public func updateToken(_ token: Swift::String) async throws
   @_Concurrency::MainActor final public func reconnect() async throws
   @_Concurrency::MainActor final public func insertImage(_ image: UIKit::UIImage) async throws
@@ -2351,6 +2361,9 @@ extension QuickVO::RTCVideoMirror : Swift::Equatable {}
 extension QuickVO::RTCVideoMirror : Swift::Hashable {}
 extension QuickVO::RoomVideoView.QuickVO::VideoRenderMode : Swift::Equatable {}
 extension QuickVO::RoomVideoView.QuickVO::VideoRenderMode : Swift::Hashable {}
+extension QuickVO::RTCWhiteboardRole : Swift::Equatable {}
+extension QuickVO::RTCWhiteboardRole : Swift::Hashable {}
+extension QuickVO::RTCWhiteboardRole : Swift::RawRepresentable {}
 extension QuickVO::RTCWhiteboardTool : Swift::Equatable {}
 extension QuickVO::RTCWhiteboardTool : Swift::Hashable {}
 extension QuickVO::RTCWhiteboardTool : Swift::RawRepresentable {}

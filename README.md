@@ -1072,7 +1072,7 @@ if room.whiteboardId.isEmpty {
 
 let board = RTCWhiteboardView()
 board.delegate = self
-try await board.attach(to: room, nickname: name, sdkToken: token, canWrite: true)
+try await board.attach(to: room, nickname: name, sdkToken: token, canWrite: true, role: .writer)
 try await board.setTool(.pen)
 try await board.setPen(color: "#1677ff", width: 4)
 ```
@@ -1086,7 +1086,9 @@ try await board.setPen(color: "#1677ff", width: 4)
 | `room.whiteboardURL` | 进房时抄下的协作地址。未配置、未入房或会话结束时为空 |
 | `room.whiteboardPageURL` | 进房时抄下的画布页。未配置时 `attach` 失败 |
 
-`whiteboardStateChanged` 只在板号变化时回调，可能不在主线程。空字符串表示板没了。一个房间只放一个 `RTCWhiteboardView`，全屏时挪走这一个视图。`whiteboardDidBecomeReady` 之后才能 `setTool`。直线的颜色用 `setDrawOptions(for: .line, fields:)` 的 `stroke` / `strokeWidth`，不要用 `setPen`。图片用 `insertImage`，长边 1600、超过 1.5MB 会拒绝。服务端关闭协作连接（4101–4105）不会自动重连，确认后再 `reconnect()`。
+`whiteboardURL` 传会议信令地址，例如 `wss://host/websocket`。画布只取协议和主机，自己连接 `wss://{host}/websocket/whiteboard`。`role` 用 `.writer` 或 `.viewer`；观众不能画。换角色调用 `setRole`，它会重新进房。`setWriteEnabled` 只关本机下笔。就绪以画布推送的 `boardReady` 为准。
+
+`whiteboardStateChanged` 只在板号变化时回调，可能不在主线程。空字符串表示板没了。一个房间只放一个 `RTCWhiteboardView`，全屏时挪走这一个视图。`whiteboardDidBecomeReady` 之后才能 `setTool`。直线的颜色用 `setDrawOptions(for: .line, fields:)` 的 `stroke` / `strokeWidth`，不要用 `setPen`。图片用 `insertImage`，长边 1600、超过 1.5MB 会拒绝。服务端关闭协作连接（4101–4105）不会自动重连。token 过期（4104 / 4105）先 `updateToken`，再 `reconnect()`。
 
 ---
 
@@ -1529,6 +1531,12 @@ public enum ConnectError: RoomError {
 ---
 
 ## 版本与迁移
+
+**1.8.19-2：** 预发布。进房参数增加 `role`（`.writer` / `.viewer`）。观众不能画，换角色用 `setRole`，会重新连接；`setWriteEnabled` 只关本机下笔。`whiteboardURL` 传会议信令地址，画布自己取协议和主机。就绪优先等画布的 `boardReady`。请 **exact 锁定 `1.8.19-2`**。`from: "1.8.19-1"` 不会升到这一包。
+
+```swift
+.package(url: "https://github.com/quickvo/QuickVO.git", exact: "1.8.19-2")
+```
 
 **1.8.19-1：** 预发布。白板画布进入 SDK：`RTCWhiteboardView`，自定义按钮通过 `setTool` / `setPen` / `setDrawOptions` / `undo` / `clear` / `insertImage` 唤起。协作地址和画布页用 `RTCEngine.create` / `configure(whiteboardURL:whiteboardPageURL:)`，在 `join` 时抄进房间，不再从信令 host 推导，SDK 也不内置页面域名。一个房间只能有一块板：重复创建同一个 id 直接成功，创建另一个 id 抛 `ConnectError.whiteboardAlreadyExists`；`joinWhiteboard` 的 id 必须等于当前板号。穷举 `ConnectError` 时补上 `whiteboardAlreadyExists` 和 `whiteboardUnavailable`。`from: "1.8.18"` 不会升到这一包。请 **exact 锁定 `1.8.19-1`**。用法见[白板](#白板)和 [docs/whiteboard.md](docs/whiteboard.md)。
 
