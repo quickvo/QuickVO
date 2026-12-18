@@ -28,7 +28,6 @@ import Synchronization
 import UIKit
 import Vision
 import VisionKit
-import WebKit
 @preconcurrency import WebRTC
 import _Concurrency
 import _StringProcessing
@@ -410,7 +409,7 @@ extension QuickVO::LocalRTCParticipant {
   }
   final public func audioRouteWriteInFlight() async -> Swift::Bool
   final public func acceptSystemRoutePickerSelection() async
-  final public func ensureCallableInput(preferred: QuickVO::RTCAudioOutput?, speakerOn: Swift::Bool) async
+  final public func ensureCallableInput(preferred: QuickVO::RTCAudioOutput?, speakerOn: Swift::Bool, captureWanted: Swift::Bool = true) async
   @discardableResult
   final public func setAudioRoute(_ output: QuickVO::RTCAudioOutput) async -> Swift::Result<QuickVO::RTCAudioOutput, QuickVO::RTCAudioRouteError>
   @discardableResult
@@ -765,12 +764,6 @@ public struct RTCLogEntry {
   final public var socketURL: Foundation::URL? {
     get
   }
-  final public var whiteboardURL: Foundation::URL? {
-    get
-  }
-  final public var whiteboardPageURL: Foundation::URL? {
-    get
-  }
   final public var iceURL: [Swift::String] {
     get
   }
@@ -794,8 +787,8 @@ public struct RTCLogEntry {
   @objc deinit
 }
 extension QuickVO::RTCEngine {
-  public static func create(_ appId: Swift::String, socketURL: Foundation::URL? = nil, iceURL: [Swift::String]? = nil, whiteboardURL: Foundation::URL? = nil, whiteboardPageURL: Foundation::URL? = nil)
-  final public func configure(socketURL: Foundation::URL? = nil, iceURL: [Swift::String]? = nil, whiteboardURL: Foundation::URL? = nil, whiteboardPageURL: Foundation::URL? = nil)
+  public static func create(_ appId: Swift::String, socketURL: Foundation::URL? = nil, iceURL: [Swift::String]? = nil)
+  final public func configure(socketURL: Foundation::URL? = nil, iceURL: [Swift::String]? = nil)
   final public func setNoiseSuppression(_ enabled: Swift::Bool)
   public static func setNoiseSuppression(_ enabled: Swift::Bool)
   final public func setStreamDenoiser(_ enabled: Swift::Bool)
@@ -1361,9 +1354,6 @@ final public class RTCRoom {
   final public var whiteboardURL: Swift::String {
     get
   }
-  final public var whiteboardPageURL: Swift::String {
-    get
-  }
   final public var total: Swift::Int {
     get async
   }
@@ -1568,131 +1558,6 @@ public typealias RTCViewType = UIKit::UIView
   @_Concurrency::MainActor @preconcurrency @objc override dynamic public func layoutSubviews()
   @_Concurrency::MainActor @preconcurrency open func performLayout()
   @objc deinit
-}
-public enum RTCWhiteboardRole : Swift::String, Swift::Sendable {
-  case writer
-  case viewer
-  public init?(rawValue: Swift::String)
-  public typealias RawValue = Swift::String
-  public var rawValue: Swift::String {
-    get
-  }
-}
-public enum RTCWhiteboardTool : Swift::String, Swift::Sendable, Swift::CaseIterable {
-  case select, move, rect, rhombus, circle, arrow, line, pen, text, image, eraser
-  public init?(rawValue: Swift::String)
-  public typealias AllCases = [QuickVO::RTCWhiteboardTool]
-  public typealias RawValue = Swift::String
-  nonisolated public static var allCases: [QuickVO::RTCWhiteboardTool] {
-    get
-  }
-  public var rawValue: Swift::String {
-    get
-  }
-}
-public enum RTCWhiteboardValue : Swift::Sendable {
-  case string(Swift::String)
-  case number(Swift::Double)
-  case bool(Swift::Bool)
-}
-public struct RTCWhiteboardMember : Swift::Equatable, Swift::Sendable {
-  public let userId: Swift::String
-  public let nickname: Swift::String
-  public static func == (a: QuickVO::RTCWhiteboardMember, b: QuickVO::RTCWhiteboardMember) -> Swift::Bool
-}
-public struct RTCWhiteboardCloseError : Swift::Equatable, Swift::Sendable {
-  public let code: Swift::Int
-  public let message: Swift::String
-  public static func == (a: QuickVO::RTCWhiteboardCloseError, b: QuickVO::RTCWhiteboardCloseError) -> Swift::Bool
-}
-public enum RTCWhiteboardConnection : Swift::Equatable, Swift::Sendable {
-  case idle
-  case connecting
-  case ready
-  case disconnected(reconnecting: Swift::Bool, attempt: Swift::Int)
-  case closedByServer(QuickVO::RTCWhiteboardCloseError)
-  public static func == (a: QuickVO::RTCWhiteboardConnection, b: QuickVO::RTCWhiteboardConnection) -> Swift::Bool
-}
-public enum RTCWhiteboardPhase : Swift::Equatable, Swift::Sendable {
-  case idle
-  case loadingPage
-  case connectingCollaboration
-  case ready
-  case failed(Swift::String)
-  public static func == (a: QuickVO::RTCWhiteboardPhase, b: QuickVO::RTCWhiteboardPhase) -> Swift::Bool
-}
-public protocol RTCWhiteboardDelegate : AnyObject {
-  func whiteboardDidBecomeReady(_ board: QuickVO::RTCWhiteboardView)
-  func whiteboard(_ board: QuickVO::RTCWhiteboardView, phaseDidChange phase: QuickVO::RTCWhiteboardPhase)
-  func whiteboard(_ board: QuickVO::RTCWhiteboardView, connectionDidChange connection: QuickVO::RTCWhiteboardConnection)
-  func whiteboard(_ board: QuickVO::RTCWhiteboardView, membersDidChange members: [QuickVO::RTCWhiteboardMember])
-  func whiteboard(_ board: QuickVO::RTCWhiteboardView, writeEnabled: Swift::Bool, tool: QuickVO::RTCWhiteboardTool)
-  func whiteboardTokenWillExpire(_ board: QuickVO::RTCWhiteboardView)
-  func whiteboard(_ board: QuickVO::RTCWhiteboardView, tokenUpdateSucceeded: Swift::Bool, description: Swift::String?)
-  func whiteboardDidEnd(_ board: QuickVO::RTCWhiteboardView)
-}
-extension QuickVO::RTCWhiteboardDelegate {
-  public func whiteboardDidBecomeReady(_ board: QuickVO::RTCWhiteboardView)
-  public func whiteboard(_ board: QuickVO::RTCWhiteboardView, phaseDidChange phase: QuickVO::RTCWhiteboardPhase)
-  public func whiteboard(_ board: QuickVO::RTCWhiteboardView, connectionDidChange connection: QuickVO::RTCWhiteboardConnection)
-  public func whiteboard(_ board: QuickVO::RTCWhiteboardView, membersDidChange members: [QuickVO::RTCWhiteboardMember])
-  public func whiteboard(_ board: QuickVO::RTCWhiteboardView, writeEnabled: Swift::Bool, tool: QuickVO::RTCWhiteboardTool)
-  public func whiteboardTokenWillExpire(_ board: QuickVO::RTCWhiteboardView)
-  public func whiteboard(_ board: QuickVO::RTCWhiteboardView, tokenUpdateSucceeded: Swift::Bool, description: Swift::String?)
-  public func whiteboardDidEnd(_ board: QuickVO::RTCWhiteboardView)
-}
-public enum RTCWhiteboardError : Foundation::LocalizedError {
-  case collaborationURLMissing
-  case pageURLMissing
-  case roomHasNoWhiteboard
-  case requestFailed(Swift::String)
-  case timeout
-  case imageTooLarge
-  case detached
-  case contentProcessFailed
-  case notReady
-  public var errorDescription: Swift::String? {
-    get
-  }
-}
-@objc @_inheritsConvenienceInitializers @_Concurrency::MainActor final public class RTCWhiteboardView : UIKit::UIView {
-  @_Concurrency::MainActor weak final public var delegate: (any QuickVO::RTCWhiteboardDelegate)?
-  @_Concurrency::MainActor final public var phase: QuickVO::RTCWhiteboardPhase {
-    get
-  }
-  @_Concurrency::MainActor final public var connection: QuickVO::RTCWhiteboardConnection {
-    get
-  }
-  @_Concurrency::MainActor @objc override dynamic public init(frame: CoreFoundation::CGRect)
-  @_Concurrency::MainActor @objc required dynamic public init?(coder: Foundation::NSCoder)
-  @_Concurrency::MainActor final public func attach(to room: QuickVO::RTCRoom, nickname: Swift::String, sdkToken: Swift::String, canWrite: Swift::Bool, role: QuickVO::RTCWhiteboardRole = .writer) async throws
-  @_Concurrency::MainActor final public func detach()
-  @_Concurrency::MainActor final public func setTool(_ tool: QuickVO::RTCWhiteboardTool) async throws
-  @_Concurrency::MainActor final public func setPen(color: Swift::String, width: Swift::Double) async throws
-  @_Concurrency::MainActor final public func setDrawOptions(for tool: QuickVO::RTCWhiteboardTool, fields: [Swift::String : QuickVO::RTCWhiteboardValue]) async throws
-  @_Concurrency::MainActor final public func undo() async throws
-  @_Concurrency::MainActor final public func redo() async throws
-  @_Concurrency::MainActor final public func clear() async throws
-  @_Concurrency::MainActor final public func zoomIn() async throws
-  @_Concurrency::MainActor final public func zoomOut() async throws
-  @_Concurrency::MainActor final public func resetViewport() async throws
-  @_Concurrency::MainActor final public func setZoom(_ zoom: Swift::Double) async throws
-  @_Concurrency::MainActor final public func canUndo() async throws -> Swift::Bool
-  @_Concurrency::MainActor final public func canRedo() async throws -> Swift::Bool
-  @_Concurrency::MainActor final public func canClear() async throws -> Swift::Bool
-  @_Concurrency::MainActor final public func setWriteEnabled(_ enabled: Swift::Bool) async throws
-  @_Concurrency::MainActor final public func setRole(_ role: QuickVO::RTCWhiteboardRole, canWrite: Swift::Bool = true) async throws
-  @_Concurrency::MainActor final public func updateToken(_ token: Swift::String) async throws
-  @_Concurrency::MainActor final public func reconnect() async throws
-  @_Concurrency::MainActor final public func insertImage(_ image: UIKit::UIImage) async throws
-  @_Concurrency::MainActor final public func reload() async throws
-  @objc deinit
-}
-extension QuickVO::RTCWhiteboardView : WebKit::WKNavigationDelegate {
-  @_Concurrency::MainActor @preconcurrency @objc final public func webView(_ webView: WebKit::WKWebView, didFinish navigation: WebKit::WKNavigation!)
-  @_Concurrency::MainActor @preconcurrency @objc final public func webView(_ webView: WebKit::WKWebView, didFail navigation: WebKit::WKNavigation!, withError error: any Swift::Error)
-  @_Concurrency::MainActor @preconcurrency @objc final public func webView(_ webView: WebKit::WKWebView, didFailProvisionalNavigation navigation: WebKit::WKNavigation!, withError error: any Swift::Error)
-  @_Concurrency::MainActor @preconcurrency @objc final public func webViewWebContentProcessDidTerminate(_ webView: WebKit::WKWebView)
 }
 public protocol ReconnectEffectExecutor : AnyObject, Swift::Sendable {
   func execute(_ effect: QuickVO::ReconnectEffect, emit: @escaping @Sendable (QuickVO::CoreEventKind) -> Swift::Void) async
@@ -2048,8 +1913,6 @@ public enum ConnectError : QuickVO::RoomError {
   case trackNotPublished([QuickVO::RoomUserSubData])
   case simulcastNoSFUTrack
   case endpointNotConfigured
-  case whiteboardAlreadyExists
-  case whiteboardUnavailable
   case microphoneUnavailable(Swift::String)
   case transport(QuickVO::TransportLeg, QuickVO::TransportFailure)
   public var description: Swift::String {
@@ -2361,12 +2224,6 @@ extension QuickVO::RTCVideoMirror : Swift::Equatable {}
 extension QuickVO::RTCVideoMirror : Swift::Hashable {}
 extension QuickVO::RoomVideoView.QuickVO::VideoRenderMode : Swift::Equatable {}
 extension QuickVO::RoomVideoView.QuickVO::VideoRenderMode : Swift::Hashable {}
-extension QuickVO::RTCWhiteboardRole : Swift::Equatable {}
-extension QuickVO::RTCWhiteboardRole : Swift::Hashable {}
-extension QuickVO::RTCWhiteboardRole : Swift::RawRepresentable {}
-extension QuickVO::RTCWhiteboardTool : Swift::Equatable {}
-extension QuickVO::RTCWhiteboardTool : Swift::Hashable {}
-extension QuickVO::RTCWhiteboardTool : Swift::RawRepresentable {}
 extension QuickVO::ReconnectCoreDriver.QuickVO::Mode : Swift::Equatable {}
 extension QuickVO::ReconnectCoreDriver.QuickVO::Mode : Swift::Hashable {}
 extension QuickVO::ReconnectCoreDriver.QuickVO::Mode : Swift::RawRepresentable {}
