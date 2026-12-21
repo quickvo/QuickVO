@@ -705,6 +705,31 @@ public enum QVUploadOutcome {
 public protocol QVReportUploader : AnyObject {
   func upload(_ request: QuickVO::QVUploadRequest, completion: @escaping (QuickVO::QVUploadOutcome) -> Swift::Void)
 }
+public struct RTCCaptureFrameRequest {
+  public var preview: Swift::Bool
+  public var cameraFront: Swift::Bool
+  public var publishedMirror: Swift::Bool
+  public init(preview: Swift::Bool, cameraFront: Swift::Bool, publishedMirror: Swift::Bool)
+}
+public struct RTCCaptureFrameResult {
+  public var dual: Swift::Bool
+  public var sticker: Swift::Bool
+  public init(dual: Swift::Bool, sticker: Swift::Bool)
+}
+public protocol RTCCaptureFrameSink : AnyObject {
+  func deliverMain(buffer: CoreVideo::CVPixelBuffer, rotation: WebRTC::RTCVideoRotation, result: QuickVO::RTCCaptureFrameResult)
+  func deliverLocal(buffer: CoreVideo::CVPixelBuffer, rotation: WebRTC::RTCVideoRotation)
+}
+public protocol RTCCaptureFramePlugin : AnyObject {
+  func process(buffer: CoreVideo::CVPixelBuffer, rotation: WebRTC::RTCVideoRotation, request: QuickVO::RTCCaptureFrameRequest, sink: any QuickVO::RTCCaptureFrameSink)
+  func detach(sink: any QuickVO::RTCCaptureFrameSink)
+}
+public enum RTCCapturePlugin {
+  public static var isInstalled: Swift::Bool {
+    get
+  }
+  public static func install(_ plugin: (any QuickVO::RTCCaptureFramePlugin)?)
+}
 extension AVFoundation::AVCaptureDevice {
   public var devicePosition: AVFoundation::AVCaptureDevice.AVFoundation::Position {
     get
