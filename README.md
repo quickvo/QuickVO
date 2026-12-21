@@ -262,9 +262,13 @@ await room.quit()
 public static func create(_ appId: String,
                           socketURL: URL? = nil,
                           iceURL: [String]? = nil,
-                          logEnvironment: RTCLogEnvironment = .production)
+                          whiteboardURL: URL? = nil,
+                          whiteboardPageURL: URL? = nil)
 
-public func configure(socketURL: URL? = nil, iceURL: [String]? = nil)
+public func configure(socketURL: URL? = nil,
+                      iceURL: [String]? = nil,
+                      whiteboardURL: URL? = nil,
+                      whiteboardPageURL: URL? = nil)
 
 public static func destroy()
 ```
@@ -292,6 +296,8 @@ public var appId: String { get }
 public private(set) var socketURL: URL?
 public private(set) var iceURL: [String]
 public static let defaultIceURL: [String]
+public private(set) var whiteboardURL: URL?
+public private(set) var whiteboardPageURL: URL?
 public private(set) var logEnvironment: RTCLogEnvironment   // .development | .production
 public var uploadLog: Bool                                  // 默认 true，见「诊断与崩溃上报」
 public var onLog: ((RTCLogEntry) -> Void)?                  // SDK 日志回调
@@ -327,6 +333,7 @@ public var localPartipant: LocalRTCParticipant { get }
 public var total: Int { get }
 public var whiteboardId: String { get }
 public var whiteboardURL: String { get }
+public var whiteboardPageURL: String { get }
 ```
 
 ### 加入与退出
@@ -1056,23 +1063,39 @@ public struct RoomSpeechData {
 
 ## 白板
 
-SDK 负责白板房间的生命周期与状态同步，**白板的绘制界面由你自己实现**（通常是一个 `WKWebView`）。
+一场会议只有一块白板。房间方法管这块板在不在，`RTCWhiteboardView` 是画布。工具按钮由接入方自己做，调用视图上的方法；手指仍画在这个视图上。完整说明见 [白板接入](docs/whiteboard.md)。
+
+协作地址和画布页都和信令地址一样，在 `join` 之前交给引擎。SDK 不从信令 host 推导，也不内置页面域名。
 
 ```swift
-try await room.createWhiteboard(whiteboardId)
-try await room.joinWhiteboard(whiteboardId)
-try await room.quitWhiteboard(whiteboardId)
-try await room.destroyWhiteboard(whiteboardId)
+RTCEngine.create(appId, socketURL: signaling, whiteboardURL: collaboration, whiteboardPageURL: page)
+// 或 RTCEngine.engine.configure(whiteboardURL: collaboration, whiteboardPageURL: page)
 
-room.whiteboardId       // 当前白板 id，空字符串表示未加入
-room.whiteboardURL      // 白板服务根地址，从信令地址推导，整场会话不变
+if room.whiteboardId.isEmpty {
+    try await room.createWhiteboard(id)          // 返回时 id 已写入；不要再 join
+} else {
+    try await room.joinWhiteboard(room.whiteboardId)
+}
+
+let board = RTCWhiteboardView()
+board.delegate = self
+try await board.attach(to: room, nickname: name, sdkToken: token, canWrite: true, role: .writer)
+try await board.setTool(.pen)
+try await board.setPen(color: "#1677ff", width: 4)
 ```
 
-```swift
-func whiteboardStateChanged(_ room: RTCRoom, _ whiteboardId: String)
-```
+| 方法 | 行为 |
+| --- | --- |
+| `createWhiteboard` | 没有板时创建。同一个 id 再调直接成功。已有另一块板抛 `ConnectError.whiteboardAlreadyExists` |
+| `joinWhiteboard` | id 必须等于 `room.whiteboardId`，否则抛 `ConnectError.whiteboardUnavailable` |
+| `quitWhiteboard` | 自己离开，板还在。没有板时直接成功 |
+| `destroyWhiteboard` | 拆掉这块板。没有板时直接成功 |
+| `room.whiteboardURL` | 进房时抄下的协作地址。未配置、未入房或会话结束时为空 |
+| `room.whiteboardPageURL` | 进房时抄下的画布页。未配置时 `attach` 失败 |
 
-收到回调后读取 `room.whiteboardId` 与 `room.whiteboardURL`，据此加载或卸载你的白板界面。`whiteboardURL` 为空字符串表示未入房、会话已结束，或地址推导失败。
+`whiteboardURL` 传会议信令地址，例如 `wss://host/websocket`。画布只取协议和主机，自己连接 `wss://{host}/websocket/whiteboard`。`role` 用 `.writer` 或 `.viewer`；观众不能画。换角色调用 `setRole`，它会重新进房。`setWriteEnabled` 只关本机下笔。就绪以画布推送的 `boardReady` 为准。
+
+`whiteboardStateChanged` 只在板号变化时回调，可能不在主线程。空字符串表示板没了。一个房间只放一个 `RTCWhiteboardView`，全屏时挪走这一个视图。`whiteboardDidBecomeReady` 之后才能 `setTool`。直线的颜色用 `setDrawOptions(for: .line, fields:)` 的 `stroke` / `strokeWidth`，不要用 `setPen`。图片用 `insertImage`，长边 1600、超过 1.5MB 会拒绝。服务端关闭协作连接（4101–4105）不会自动重连。token 过期（4104 / 4105）先 `updateToken`，再 `reconnect()`。
 
 ---
 
@@ -1460,6 +1483,8 @@ public enum ConnectError: RoomError {
     case roomReleased                            // RTCRoom 已释放后仍被调用
     case simulcastNoSFUTrack                     // 切层时找不到已订阅的 SFU 轨道
     case endpointNotConfigured                   // 未配置信令地址
+    case whiteboardAlreadyExists                 // 房间已有另一块白板
+    case whiteboardUnavailable                   // join 的板号不是当前板
 }
 ```
 
@@ -1516,7 +1541,31 @@ public enum ConnectError: RoomError {
 
 ## 版本与迁移
 
-**1.8.18：** 当前稳定版，与预发布 **1.8.18-15** 同内容。`from: "1.8.0"` 会升到这一版。已经 exact 锁定 `1.8.18-15` 的工程改到 `1.8.18`，行为不变。`1.8.18-14` 及更早的后缀包不是这一稳定版的全部内容。
+**1.8.21-1：** 预发布。在 **1.8.20** 的采集路由修复之上，重新带上 **1.8.19-2** 的白板画布。已连接的蓝牙麦先试；采不到或持续数字零时，回到能录音的内置麦。白板仍是一场一块板，`RTCWhiteboardView` 加载画布，进房参数带 `role`，就绪等 `boardReady`。`from: "1.8.20"` 不会升到这一包。请 **exact 锁定 `1.8.21-1`**。用法见[白板](#白板)和 [docs/whiteboard.md](docs/whiteboard.md)。
+
+```swift
+.package(url: "https://github.com/quickvo/QuickVO.git", exact: "1.8.21-1")
+```
+
+**1.8.20：** 当前稳定版。基于 1.8.18 的采集路由修复，不含 1.8.19 白板画布。已连接的蓝牙麦先试；如果采不到，通话会在扬声器和听筒之间换，并用内置麦继续试，直到产出缓冲。没落地的路由写入不算用户选择。蓝牙麦持续数字零不算采集成功，会回到当时路由上的内置麦并重新开始播放。`from: "1.8.0"` 会升到这一版。
+
+```swift
+.package(url: "https://github.com/quickvo/QuickVO.git", from: "1.8.20")
+```
+
+**1.8.19-2：** 预发布。进房参数增加 `role`（`.writer` / `.viewer`）。观众不能画，换角色用 `setRole`，会重新连接；`setWriteEnabled` 只关本机下笔。`whiteboardURL` 传会议信令地址，画布自己取协议和主机。就绪优先等画布的 `boardReady`。请 **exact 锁定 `1.8.19-2`**。`from: "1.8.19-1"` 不会升到这一包。这一包不含 1.8.20 的采集路由修复。
+
+```swift
+.package(url: "https://github.com/quickvo/QuickVO.git", exact: "1.8.19-2")
+```
+
+**1.8.19-1：** 预发布。白板画布进入 SDK：`RTCWhiteboardView`，自定义按钮通过 `setTool` / `setPen` / `setDrawOptions` / `undo` / `clear` / `insertImage` 唤起。协作地址和画布页用 `RTCEngine.create` / `configure(whiteboardURL:whiteboardPageURL:)`，在 `join` 时抄进房间，不再从信令 host 推导，SDK 也不内置页面域名。一个房间只能有一块板：重复创建同一个 id 直接成功，创建另一个 id 抛 `ConnectError.whiteboardAlreadyExists`；`joinWhiteboard` 的 id 必须等于当前板号。穷举 `ConnectError` 时补上 `whiteboardAlreadyExists` 和 `whiteboardUnavailable`。`from: "1.8.18"` 不会升到这一包。请 **exact 锁定 `1.8.19-1`**。用法见[白板](#白板)和 [docs/whiteboard.md](docs/whiteboard.md)。这一包不含 1.8.20 的采集路由修复。
+
+```swift
+.package(url: "https://github.com/quickvo/QuickVO.git", exact: "1.8.19-1")
+```
+
+**1.8.18：** 此前稳定版，与预发布 **1.8.18-15** 同内容。已经 exact 锁定 `1.8.18-15` 的工程改到 `1.8.18`，行为不变。`1.8.18-14` 及更早的后缀包不是这一稳定版的全部内容。现在 `from: "1.8.0"` 会升到 **1.8.20**。
 
 ```swift
 .package(url: "https://github.com/quickvo/QuickVO.git", from: "1.8.18")
