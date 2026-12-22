@@ -1594,6 +1594,108 @@ public typealias RTCViewType = UIKit::UIView
   @_Concurrency::MainActor @preconcurrency open func performLayout()
   @objc deinit
 }
+public struct RTCWhiteboardChrome : Swift::Equatable, Swift::Sendable {
+  public var primaryToolbar: Swift::Bool
+  public var drawParamsChrome: Swift::Bool
+  public var canvasOperationBar: Swift::Bool
+  public var userStatusBar: Swift::Bool
+  public init(primaryToolbar: Swift::Bool, drawParamsChrome: Swift::Bool, canvasOperationBar: Swift::Bool, userStatusBar: Swift::Bool)
+  public static let hidden: QuickVO::RTCWhiteboardChrome
+  public static func == (a: QuickVO::RTCWhiteboardChrome, b: QuickVO::RTCWhiteboardChrome) -> Swift::Bool
+}
+public struct RTCWhiteboardDrawOptions : Swift::Equatable, Swift::Sendable {
+  public var rect: [Swift::String : QuickVO::RTCWhiteboardValue]
+  public var rhombus: [Swift::String : QuickVO::RTCWhiteboardValue]
+  public var circle: [Swift::String : QuickVO::RTCWhiteboardValue]
+  public var line: [Swift::String : QuickVO::RTCWhiteboardValue]
+  public var pen: [Swift::String : QuickVO::RTCWhiteboardValue]
+  public var arrow: [Swift::String : QuickVO::RTCWhiteboardValue]
+  public var text: [Swift::String : QuickVO::RTCWhiteboardValue]
+  public var image: [Swift::String : QuickVO::RTCWhiteboardValue]
+  public init(rect: [Swift::String : QuickVO::RTCWhiteboardValue] = [:], rhombus: [Swift::String : QuickVO::RTCWhiteboardValue] = [:], circle: [Swift::String : QuickVO::RTCWhiteboardValue] = [:], line: [Swift::String : QuickVO::RTCWhiteboardValue] = [:], pen: [Swift::String : QuickVO::RTCWhiteboardValue] = [:], arrow: [Swift::String : QuickVO::RTCWhiteboardValue] = [:], text: [Swift::String : QuickVO::RTCWhiteboardValue] = [:], image: [Swift::String : QuickVO::RTCWhiteboardValue] = [:])
+  public static func == (a: QuickVO::RTCWhiteboardDrawOptions, b: QuickVO::RTCWhiteboardDrawOptions) -> Swift::Bool
+}
+public enum RTCWhiteboardSelectionKind : Swift::String, Swift::Sendable {
+  case none, multi, rect, circle, path, polygon, polyline, text, image, other
+  public init?(rawValue: Swift::String)
+  public typealias RawValue = Swift::String
+  public var rawValue: Swift::String {
+    get
+  }
+}
+public struct RTCWhiteboardSelectionBounds : Swift::Equatable, Swift::Sendable {
+  public var left: Swift::Double
+  public var top: Swift::Double
+  public var width: Swift::Double
+  public var height: Swift::Double
+  public var centerX: Swift::Double
+  public var bottom: Swift::Double
+  public static func == (a: QuickVO::RTCWhiteboardSelectionBounds, b: QuickVO::RTCWhiteboardSelectionBounds) -> Swift::Bool
+}
+public struct RTCWhiteboardCanvasRect : Swift::Equatable, Swift::Sendable {
+  public var left: Swift::Double
+  public var top: Swift::Double
+  public var width: Swift::Double
+  public var height: Swift::Double
+  public static func == (a: QuickVO::RTCWhiteboardCanvasRect, b: QuickVO::RTCWhiteboardCanvasRect) -> Swift::Bool
+}
+public struct RTCWhiteboardSelectionDisplay : Swift::Equatable, Swift::Sendable {
+  public var x: Swift::Double
+  public var y: Swift::Double
+  public var w: Swift::Double
+  public var h: Swift::Double
+  public var angle: Swift::Double
+  public var opacity: Swift::Double
+  public var flipX: Swift::Bool
+  public var flipY: Swift::Bool
+  public var fill: Swift::String
+  public var stroke: Swift::String
+  public var strokeWidth: Swift::Double
+  public var strokeDashArrayStr: Swift::String
+  public var cornerRadius: Swift::Double
+  public var text: Swift::String
+  public var fontFamily: Swift::String
+  public var fontSize: Swift::Double
+  public var fontWeight: Swift::String
+  public var fontStyle: Swift::String
+  public var underline: Swift::Bool
+  public var linethrough: Swift::Bool
+  public var textAlign: Swift::String
+  public var backgroundColor: Swift::String
+  public var allowsFill: Swift::Bool
+  public var allowsStroke: Swift::Bool
+  public static func == (a: QuickVO::RTCWhiteboardSelectionDisplay, b: QuickVO::RTCWhiteboardSelectionDisplay) -> Swift::Bool
+}
+public struct RTCWhiteboardSelection : Swift::Equatable, Swift::Sendable {
+  public var kind: QuickVO::RTCWhiteboardSelectionKind
+  public var count: Swift::Int
+  public var display: QuickVO::RTCWhiteboardSelectionDisplay?
+  public var viewportBounds: QuickVO::RTCWhiteboardSelectionBounds?
+  public var canvasClientRect: QuickVO::RTCWhiteboardCanvasRect?
+  public static let empty: QuickVO::RTCWhiteboardSelection
+  public static func == (a: QuickVO::RTCWhiteboardSelection, b: QuickVO::RTCWhiteboardSelection) -> Swift::Bool
+}
+public struct RTCWhiteboardUndoRedo : Swift::Equatable, Swift::Sendable {
+  public var canUndo: Swift::Bool
+  public var canRedo: Swift::Bool
+  public var canClear: Swift::Bool
+  public static func == (a: QuickVO::RTCWhiteboardUndoRedo, b: QuickVO::RTCWhiteboardUndoRedo) -> Swift::Bool
+}
+public struct RTCWhiteboardKeyboardEvent : Swift::Equatable, Swift::Sendable {
+  public var phase: Swift::String
+  public var key: Swift::String
+  public var code: Swift::String
+  public var ctrlKey: Swift::Bool
+  public var shiftKey: Swift::Bool
+  public var altKey: Swift::Bool
+  public var metaKey: Swift::Bool
+  public static func == (a: QuickVO::RTCWhiteboardKeyboardEvent, b: QuickVO::RTCWhiteboardKeyboardEvent) -> Swift::Bool
+}
+public struct RTCWhiteboardMemberList : Swift::Equatable, Swift::Sendable {
+  public var members: [QuickVO::RTCWhiteboardMember]
+  public var totalCount: Swift::Int
+  public static func == (a: QuickVO::RTCWhiteboardMemberList, b: QuickVO::RTCWhiteboardMemberList) -> Swift::Bool
+}
 public enum RTCWhiteboardRole : Swift::String, Swift::Sendable {
   case writer
   case viewer
@@ -1604,7 +1706,7 @@ public enum RTCWhiteboardRole : Swift::String, Swift::Sendable {
   }
 }
 public enum RTCWhiteboardTool : Swift::String, Swift::Sendable, Swift::CaseIterable {
-  case select, move, rect, rhombus, circle, arrow, line, pen, text, image, eraser
+  case select, move, rect, rhombus, circle, arrow, line, pen, text, eraser
   public init?(rawValue: Swift::String)
   public typealias AllCases = [QuickVO::RTCWhiteboardTool]
   public typealias RawValue = Swift::String
@@ -1615,10 +1717,11 @@ public enum RTCWhiteboardTool : Swift::String, Swift::Sendable, Swift::CaseItera
     get
   }
 }
-public enum RTCWhiteboardValue : Swift::Sendable {
+public enum RTCWhiteboardValue : Swift::Equatable, Swift::Sendable {
   case string(Swift::String)
   case number(Swift::Double)
   case bool(Swift::Bool)
+  public static func == (a: QuickVO::RTCWhiteboardValue, b: QuickVO::RTCWhiteboardValue) -> Swift::Bool
 }
 public struct RTCWhiteboardMember : Swift::Equatable, Swift::Sendable {
   public let userId: Swift::String
@@ -1651,7 +1754,12 @@ public protocol RTCWhiteboardDelegate : AnyObject {
   func whiteboard(_ board: QuickVO::RTCWhiteboardView, phaseDidChange phase: QuickVO::RTCWhiteboardPhase)
   func whiteboard(_ board: QuickVO::RTCWhiteboardView, connectionDidChange connection: QuickVO::RTCWhiteboardConnection)
   func whiteboard(_ board: QuickVO::RTCWhiteboardView, membersDidChange members: [QuickVO::RTCWhiteboardMember])
+  func whiteboard(_ board: QuickVO::RTCWhiteboardView, membersDidChange members: [QuickVO::RTCWhiteboardMember], totalCount: Swift::Int)
   func whiteboard(_ board: QuickVO::RTCWhiteboardView, writeEnabled: Swift::Bool, tool: QuickVO::RTCWhiteboardTool)
+  func whiteboard(_ board: QuickVO::RTCWhiteboardView, selectionDidChange snapshot: QuickVO::RTCWhiteboardSelection)
+  func whiteboard(_ board: QuickVO::RTCWhiteboardView, zoomDidChange zoom: Swift::Double)
+  func whiteboard(_ board: QuickVO::RTCWhiteboardView, undoRedoDidChange state: QuickVO::RTCWhiteboardUndoRedo)
+  func whiteboard(_ board: QuickVO::RTCWhiteboardView, keyboard event: QuickVO::RTCWhiteboardKeyboardEvent)
   func whiteboardTokenWillExpire(_ board: QuickVO::RTCWhiteboardView)
   func whiteboard(_ board: QuickVO::RTCWhiteboardView, tokenUpdateSucceeded: Swift::Bool, description: Swift::String?)
   func whiteboardDidEnd(_ board: QuickVO::RTCWhiteboardView)
@@ -1661,7 +1769,12 @@ extension QuickVO::RTCWhiteboardDelegate {
   public func whiteboard(_ board: QuickVO::RTCWhiteboardView, phaseDidChange phase: QuickVO::RTCWhiteboardPhase)
   public func whiteboard(_ board: QuickVO::RTCWhiteboardView, connectionDidChange connection: QuickVO::RTCWhiteboardConnection)
   public func whiteboard(_ board: QuickVO::RTCWhiteboardView, membersDidChange members: [QuickVO::RTCWhiteboardMember])
+  public func whiteboard(_ board: QuickVO::RTCWhiteboardView, membersDidChange members: [QuickVO::RTCWhiteboardMember], totalCount: Swift::Int)
   public func whiteboard(_ board: QuickVO::RTCWhiteboardView, writeEnabled: Swift::Bool, tool: QuickVO::RTCWhiteboardTool)
+  public func whiteboard(_ board: QuickVO::RTCWhiteboardView, selectionDidChange snapshot: QuickVO::RTCWhiteboardSelection)
+  public func whiteboard(_ board: QuickVO::RTCWhiteboardView, zoomDidChange zoom: Swift::Double)
+  public func whiteboard(_ board: QuickVO::RTCWhiteboardView, undoRedoDidChange state: QuickVO::RTCWhiteboardUndoRedo)
+  public func whiteboard(_ board: QuickVO::RTCWhiteboardView, keyboard event: QuickVO::RTCWhiteboardKeyboardEvent)
   public func whiteboardTokenWillExpire(_ board: QuickVO::RTCWhiteboardView)
   public func whiteboard(_ board: QuickVO::RTCWhiteboardView, tokenUpdateSucceeded: Swift::Bool, description: Swift::String?)
   public func whiteboardDidEnd(_ board: QuickVO::RTCWhiteboardView)
@@ -1688,28 +1801,74 @@ public enum RTCWhiteboardError : Foundation::LocalizedError {
   @_Concurrency::MainActor final public var connection: QuickVO::RTCWhiteboardConnection {
     get
   }
+  @_Concurrency::MainActor final public var canWrite: Swift::Bool {
+    get
+  }
+  @_Concurrency::MainActor final public var role: QuickVO::RTCWhiteboardRole {
+    get
+  }
   @_Concurrency::MainActor @objc override dynamic public init(frame: CoreFoundation::CGRect)
   @_Concurrency::MainActor @objc required dynamic public init?(coder: Foundation::NSCoder)
   @_Concurrency::MainActor final public func attach(to room: QuickVO::RTCRoom, nickname: Swift::String, sdkToken: Swift::String, canWrite: Swift::Bool, role: QuickVO::RTCWhiteboardRole = .writer) async throws
   @_Concurrency::MainActor final public func detach()
   @_Concurrency::MainActor final public func setTool(_ tool: QuickVO::RTCWhiteboardTool) async throws
+  @_Concurrency::MainActor final public func currentTool() async throws -> QuickVO::RTCWhiteboardTool
+  @_Concurrency::MainActor final public func rememberedTool() async throws -> QuickVO::RTCWhiteboardTool
+  @_Concurrency::MainActor final public func setTemporaryTool(_ tool: QuickVO::RTCWhiteboardTool) async throws
+  @_Concurrency::MainActor final public func rollbackTool() async throws
   @_Concurrency::MainActor final public func setPen(color: Swift::String, width: Swift::Double) async throws
+  @_Concurrency::MainActor final public func setPen(color: Swift::String, width: Swift::Double, decimate: Swift::Double?, liveFps: Swift::Double?) async throws
   @_Concurrency::MainActor final public func setDrawOptions(for tool: QuickVO::RTCWhiteboardTool, fields: [Swift::String : QuickVO::RTCWhiteboardValue]) async throws
+  @_Concurrency::MainActor final public func setImageOptions(_ fields: [Swift::String : QuickVO::RTCWhiteboardValue]) async throws
+  @_Concurrency::MainActor final public func drawOptions() async throws -> QuickVO::RTCWhiteboardDrawOptions
   @_Concurrency::MainActor final public func undo() async throws
   @_Concurrency::MainActor final public func redo() async throws
-  @_Concurrency::MainActor final public func clear() async throws
+  @discardableResult
+  @_Concurrency::MainActor final public func clear() async throws -> Swift::Bool
   @_Concurrency::MainActor final public func zoomIn() async throws
   @_Concurrency::MainActor final public func zoomOut() async throws
   @_Concurrency::MainActor final public func resetViewport() async throws
   @_Concurrency::MainActor final public func setZoom(_ zoom: Swift::Double) async throws
+  @_Concurrency::MainActor final public func zoom() async throws -> Swift::Double
   @_Concurrency::MainActor final public func canUndo() async throws -> Swift::Bool
   @_Concurrency::MainActor final public func canRedo() async throws -> Swift::Bool
   @_Concurrency::MainActor final public func canClear() async throws -> Swift::Bool
+  @_Concurrency::MainActor final public func setHostChromeVisible(_ visible: Swift::Bool) async throws
+  @_Concurrency::MainActor final public func setHostChromeVisible(_ chrome: QuickVO::RTCWhiteboardChrome) async throws
+  @_Concurrency::MainActor final public func hostChromeVisible() async throws -> QuickVO::RTCWhiteboardChrome
+  @_Concurrency::MainActor final public func selectionSnapshot() async throws -> QuickVO::RTCWhiteboardSelection
+  @discardableResult
+  @_Concurrency::MainActor final public func patchSelection(_ fields: [Swift::String : QuickVO::RTCWhiteboardValue]) async throws -> Swift::Bool
+  @discardableResult
+  @_Concurrency::MainActor final public func copySelection() async throws -> Swift::Bool
+  @discardableResult
+  @_Concurrency::MainActor final public func pasteSelection() async throws -> Swift::Bool
+  @_Concurrency::MainActor final public func writeEnabled() async throws -> Swift::Bool
+  @_Concurrency::MainActor final public func members() async throws -> QuickVO::RTCWhiteboardMemberList
+  @_Concurrency::MainActor final public func serviceState() async throws -> QuickVO::RTCWhiteboardConnection
+  @_Concurrency::MainActor final public func backgroundColor() async throws -> Swift::String
+  @_Concurrency::MainActor final public func setBackgroundColor(_ color: Swift::String) async throws
+  @_Concurrency::MainActor final public func preserveObjectStacking() async throws -> Swift::Bool
+  @_Concurrency::MainActor final public func setPreserveObjectStacking(_ value: Swift::Bool) async throws
+  @_Concurrency::MainActor final public func selectionColor() async throws -> Swift::String
+  @_Concurrency::MainActor final public func setSelectionColor(_ color: Swift::String) async throws
+  @_Concurrency::MainActor final public func selectionBorderColor() async throws -> Swift::String
+  @_Concurrency::MainActor final public func setSelectionBorderColor(_ color: Swift::String) async throws
+  @_Concurrency::MainActor final public func imageSmoothingEnabled() async throws -> Swift::Bool
+  @_Concurrency::MainActor final public func setImageSmoothingEnabled(_ value: Swift::Bool) async throws
+  @_Concurrency::MainActor final public func targetFindTolerance() async throws -> Swift::Double
+  @_Concurrency::MainActor final public func setTargetFindTolerance(_ value: Swift::Double) async throws
+  @_Concurrency::MainActor final public func retinaScalingEnabled() async throws -> Swift::Bool
+  @_Concurrency::MainActor final public func setRetinaScalingEnabled(_ value: Swift::Bool) async throws
+  @_Concurrency::MainActor final public func gridVisible() async throws -> Swift::Bool
+  @_Concurrency::MainActor final public func setGridVisible(_ visible: Swift::Bool) async throws
+  @_Concurrency::MainActor final public func snapshot() async throws -> UIKit::UIImage
   @_Concurrency::MainActor final public func setWriteEnabled(_ enabled: Swift::Bool) async throws
   @_Concurrency::MainActor final public func setRole(_ role: QuickVO::RTCWhiteboardRole, canWrite: Swift::Bool = true) async throws
   @_Concurrency::MainActor final public func updateToken(_ token: Swift::String) async throws
   @_Concurrency::MainActor final public func reconnect() async throws
   @_Concurrency::MainActor final public func insertImage(_ image: UIKit::UIImage) async throws
+  @_Concurrency::MainActor final public func replaceImage(_ image: UIKit::UIImage) async throws
   @_Concurrency::MainActor final public func reload() async throws
   @objc deinit
 }
@@ -2386,6 +2545,9 @@ extension QuickVO::RTCVideoMirror : Swift::Equatable {}
 extension QuickVO::RTCVideoMirror : Swift::Hashable {}
 extension QuickVO::RoomVideoView.QuickVO::VideoRenderMode : Swift::Equatable {}
 extension QuickVO::RoomVideoView.QuickVO::VideoRenderMode : Swift::Hashable {}
+extension QuickVO::RTCWhiteboardSelectionKind : Swift::Equatable {}
+extension QuickVO::RTCWhiteboardSelectionKind : Swift::Hashable {}
+extension QuickVO::RTCWhiteboardSelectionKind : Swift::RawRepresentable {}
 extension QuickVO::RTCWhiteboardRole : Swift::Equatable {}
 extension QuickVO::RTCWhiteboardRole : Swift::Hashable {}
 extension QuickVO::RTCWhiteboardRole : Swift::RawRepresentable {}
