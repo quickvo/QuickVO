@@ -1696,6 +1696,16 @@ public struct RTCWhiteboardMemberList : Swift::Equatable, Swift::Sendable {
   public var totalCount: Swift::Int
   public static func == (a: QuickVO::RTCWhiteboardMemberList, b: QuickVO::RTCWhiteboardMemberList) -> Swift::Bool
 }
+public struct RTCWhiteboardFollowState : Swift::Equatable, Swift::Sendable {
+  public var followingUserId: Swift::String?
+  public var followingNickname: Swift::String?
+  public init(followingUserId: Swift::String? = nil, followingNickname: Swift::String? = nil)
+  public var isFollowing: Swift::Bool {
+    get
+  }
+  public static let idle: QuickVO::RTCWhiteboardFollowState
+  public static func == (a: QuickVO::RTCWhiteboardFollowState, b: QuickVO::RTCWhiteboardFollowState) -> Swift::Bool
+}
 public enum RTCWhiteboardRole : Swift::String, Swift::Sendable {
   case writer
   case viewer
@@ -1759,6 +1769,7 @@ public protocol RTCWhiteboardDelegate : AnyObject {
   func whiteboard(_ board: QuickVO::RTCWhiteboardView, selectionDidChange snapshot: QuickVO::RTCWhiteboardSelection)
   func whiteboard(_ board: QuickVO::RTCWhiteboardView, zoomDidChange zoom: Swift::Double)
   func whiteboard(_ board: QuickVO::RTCWhiteboardView, undoRedoDidChange state: QuickVO::RTCWhiteboardUndoRedo)
+  func whiteboard(_ board: QuickVO::RTCWhiteboardView, followDidChange state: QuickVO::RTCWhiteboardFollowState)
   func whiteboard(_ board: QuickVO::RTCWhiteboardView, keyboard event: QuickVO::RTCWhiteboardKeyboardEvent)
   func whiteboardTokenWillExpire(_ board: QuickVO::RTCWhiteboardView)
   func whiteboard(_ board: QuickVO::RTCWhiteboardView, tokenUpdateSucceeded: Swift::Bool, description: Swift::String?)
@@ -1774,6 +1785,7 @@ extension QuickVO::RTCWhiteboardDelegate {
   public func whiteboard(_ board: QuickVO::RTCWhiteboardView, selectionDidChange snapshot: QuickVO::RTCWhiteboardSelection)
   public func whiteboard(_ board: QuickVO::RTCWhiteboardView, zoomDidChange zoom: Swift::Double)
   public func whiteboard(_ board: QuickVO::RTCWhiteboardView, undoRedoDidChange state: QuickVO::RTCWhiteboardUndoRedo)
+  public func whiteboard(_ board: QuickVO::RTCWhiteboardView, followDidChange state: QuickVO::RTCWhiteboardFollowState)
   public func whiteboard(_ board: QuickVO::RTCWhiteboardView, keyboard event: QuickVO::RTCWhiteboardKeyboardEvent)
   public func whiteboardTokenWillExpire(_ board: QuickVO::RTCWhiteboardView)
   public func whiteboard(_ board: QuickVO::RTCWhiteboardView, tokenUpdateSucceeded: Swift::Bool, description: Swift::String?)
@@ -1805,6 +1817,9 @@ public enum RTCWhiteboardError : Foundation::LocalizedError {
     get
   }
   @_Concurrency::MainActor final public var role: QuickVO::RTCWhiteboardRole {
+    get
+  }
+  @_Concurrency::MainActor final public var follow: QuickVO::RTCWhiteboardFollowState {
     get
   }
   @_Concurrency::MainActor @objc override dynamic public init(frame: CoreFoundation::CGRect)
@@ -1845,6 +1860,10 @@ public enum RTCWhiteboardError : Foundation::LocalizedError {
   @_Concurrency::MainActor final public func pasteSelection() async throws -> Swift::Bool
   @_Concurrency::MainActor final public func writeEnabled() async throws -> Swift::Bool
   @_Concurrency::MainActor final public func members() async throws -> QuickVO::RTCWhiteboardMemberList
+  @discardableResult
+  @_Concurrency::MainActor final public func startFollow(_ userId: Swift::String) async throws -> Swift::Bool
+  @_Concurrency::MainActor final public func stopFollow() async throws
+  @_Concurrency::MainActor final public func followState() async throws -> QuickVO::RTCWhiteboardFollowState
   @_Concurrency::MainActor final public func serviceState() async throws -> QuickVO::RTCWhiteboardConnection
   @_Concurrency::MainActor final public func backgroundColor() async throws -> Swift::String
   @_Concurrency::MainActor final public func setBackgroundColor(_ color: Swift::String) async throws
