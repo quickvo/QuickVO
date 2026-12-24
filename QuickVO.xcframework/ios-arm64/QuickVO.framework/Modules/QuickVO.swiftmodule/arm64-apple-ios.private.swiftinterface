@@ -1599,7 +1599,9 @@ public struct RTCWhiteboardChrome : Swift::Equatable, Swift::Sendable {
   public var drawParamsChrome: Swift::Bool
   public var canvasOperationBar: Swift::Bool
   public var userStatusBar: Swift::Bool
-  public init(primaryToolbar: Swift::Bool, drawParamsChrome: Swift::Bool, canvasOperationBar: Swift::Bool, userStatusBar: Swift::Bool)
+  public var selectionFloatBar: Swift::Bool
+  public var followChrome: Swift::Bool
+  public init(primaryToolbar: Swift::Bool, drawParamsChrome: Swift::Bool, canvasOperationBar: Swift::Bool, userStatusBar: Swift::Bool, selectionFloatBar: Swift::Bool = false, followChrome: Swift::Bool = false)
   public static let hidden: QuickVO::RTCWhiteboardChrome
   public static func == (a: QuickVO::RTCWhiteboardChrome, b: QuickVO::RTCWhiteboardChrome) -> Swift::Bool
 }
@@ -1662,6 +1664,7 @@ public struct RTCWhiteboardSelectionDisplay : Swift::Equatable, Swift::Sendable 
   public var linethrough: Swift::Bool
   public var textAlign: Swift::String
   public var backgroundColor: Swift::String
+  public var imageFrame: Swift::Bool
   public var allowsFill: Swift::Bool
   public var allowsStroke: Swift::Bool
   public static func == (a: QuickVO::RTCWhiteboardSelectionDisplay, b: QuickVO::RTCWhiteboardSelectionDisplay) -> Swift::Bool
@@ -1716,6 +1719,17 @@ public struct RTCWhiteboardLatestOperation : Swift::Equatable, Swift::Sendable {
   }
   public static let none: QuickVO::RTCWhiteboardLatestOperation
   public static func == (a: QuickVO::RTCWhiteboardLatestOperation, b: QuickVO::RTCWhiteboardLatestOperation) -> Swift::Bool
+}
+public struct RTCWhiteboardRelayState : Swift::Equatable, Swift::Sendable {
+  public var whiteboardId: Swift::String
+  public var creatorUserId: Swift::String
+  public var members: [QuickVO::RTCWhiteboardMember]
+  public init(whiteboardId: Swift::String = "", creatorUserId: Swift::String = "", members: [QuickVO::RTCWhiteboardMember] = [])
+  public var hasCreator: Swift::Bool {
+    get
+  }
+  public static let none: QuickVO::RTCWhiteboardRelayState
+  public static func == (a: QuickVO::RTCWhiteboardRelayState, b: QuickVO::RTCWhiteboardRelayState) -> Swift::Bool
 }
 public enum RTCWhiteboardRole : Swift::String, Swift::Sendable {
   case writer
@@ -1782,6 +1796,7 @@ public protocol RTCWhiteboardDelegate : AnyObject {
   func whiteboard(_ board: QuickVO::RTCWhiteboardView, undoRedoDidChange state: QuickVO::RTCWhiteboardUndoRedo)
   func whiteboard(_ board: QuickVO::RTCWhiteboardView, followDidChange state: QuickVO::RTCWhiteboardFollowState)
   func whiteboard(_ board: QuickVO::RTCWhiteboardView, latestOperationDidChange operation: QuickVO::RTCWhiteboardLatestOperation)
+  func whiteboard(_ board: QuickVO::RTCWhiteboardView, relayStateDidChange state: QuickVO::RTCWhiteboardRelayState)
   func whiteboard(_ board: QuickVO::RTCWhiteboardView, keyboard event: QuickVO::RTCWhiteboardKeyboardEvent)
   func whiteboardTokenWillExpire(_ board: QuickVO::RTCWhiteboardView)
   func whiteboard(_ board: QuickVO::RTCWhiteboardView, tokenUpdateSucceeded: Swift::Bool, description: Swift::String?)
@@ -1799,6 +1814,7 @@ extension QuickVO::RTCWhiteboardDelegate {
   public func whiteboard(_ board: QuickVO::RTCWhiteboardView, undoRedoDidChange state: QuickVO::RTCWhiteboardUndoRedo)
   public func whiteboard(_ board: QuickVO::RTCWhiteboardView, followDidChange state: QuickVO::RTCWhiteboardFollowState)
   public func whiteboard(_ board: QuickVO::RTCWhiteboardView, latestOperationDidChange operation: QuickVO::RTCWhiteboardLatestOperation)
+  public func whiteboard(_ board: QuickVO::RTCWhiteboardView, relayStateDidChange state: QuickVO::RTCWhiteboardRelayState)
   public func whiteboard(_ board: QuickVO::RTCWhiteboardView, keyboard event: QuickVO::RTCWhiteboardKeyboardEvent)
   public func whiteboardTokenWillExpire(_ board: QuickVO::RTCWhiteboardView)
   public func whiteboard(_ board: QuickVO::RTCWhiteboardView, tokenUpdateSucceeded: Swift::Bool, description: Swift::String?)
@@ -1814,6 +1830,7 @@ public enum RTCWhiteboardError : Foundation::LocalizedError {
   case detached
   case contentProcessFailed
   case notReady
+  case tokenMissing
   public var errorDescription: Swift::String? {
     get
   }
@@ -1836,6 +1853,12 @@ public enum RTCWhiteboardError : Foundation::LocalizedError {
     get
   }
   @_Concurrency::MainActor final public var latestOperation: QuickVO::RTCWhiteboardLatestOperation {
+    get
+  }
+  @_Concurrency::MainActor final public var relayState: QuickVO::RTCWhiteboardRelayState {
+    get
+  }
+  @_Concurrency::MainActor final public var creatorUserId: Swift::String {
     get
   }
   @_Concurrency::MainActor @objc override dynamic public init(frame: CoreFoundation::CGRect)
@@ -1876,6 +1899,7 @@ public enum RTCWhiteboardError : Foundation::LocalizedError {
   @_Concurrency::MainActor final public func pasteSelection() async throws -> Swift::Bool
   @_Concurrency::MainActor final public func writeEnabled() async throws -> Swift::Bool
   @_Concurrency::MainActor final public func members() async throws -> QuickVO::RTCWhiteboardMemberList
+  @_Concurrency::MainActor final public func relayState() async throws -> QuickVO::RTCWhiteboardRelayState
   @discardableResult
   @_Concurrency::MainActor final public func startFollow(_ userId: Swift::String) async throws -> Swift::Bool
   @_Concurrency::MainActor final public func stopFollow() async throws
