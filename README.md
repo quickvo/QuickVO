@@ -42,7 +42,7 @@ SDK 内部采用 **SFU（服务端转发）+ P2P（点对点）混合组网**，
 | 多场景 | 通信（1v1）、会议、直播、会控 |
 | 自动断线重连 | 统一重连状态机，策略可通过 `RTCReconnectPolicy` 调优 |
 | 屏幕共享 | ReplayKit Broadcast Extension + App Group 共享内存 |
-| 美颜滤镜 | 内置 gpupixel 前处理管线，也可接管为自定义处理 |
+| 美颜滤镜 | 采集插件。启动时安装后，`video.filter` 才走美颜；也可接管为自定义处理 |
 | 语音识别与翻译 | 服务端 STT 与多语言翻译，支持 20 种语言 |
 | 直播 CDN | 直播场景下返回国内 / 海外 / 全球播放地址 |
 | Simulcast | 发布侧三层编码，订阅侧可切层 |
@@ -102,7 +102,7 @@ targets: [
 | [swift-protobuf](https://github.com/apple/swift-protobuf) | 1.32.0+ | 信令 Protobuf 编解码 |
 | [SwiftNATDetector](https://github.com/quickvo/SwiftNATDetector) | 0.0.1+ | NAT 类型探测 |
 | [GzipSwift](https://github.com/1024jp/GzipSwift) | 6.0.0+ | 数据压缩 |
-| [gpupixel-iOS](https://github.com/quickvo/gpupixel-iOS) | 1.2.4+ | 美颜 / 视频前处理 |
+| [QuickVOBeauty](https://github.com/quickvo/QuickVOBeauty) | 可选 | 美颜插件。不在 QuickVO 的 `Package.swift` 里，要美颜时由宿主单独接入 |
 | [KSCrash](https://github.com/kstenerud/KSCrash) | 2.6.0+ | 崩溃捕获（`Recording` + `Filters`） |
 
 `QVReplayKitExt`（屏幕共享帧共享内存契约）已静态链接进 xcframework，主 App 无需声明；**但屏幕共享扩展需要单独添加**，见[屏幕共享](#屏幕共享)。
@@ -1209,9 +1209,19 @@ public protocol RTCParticipantDebugDelegate: AnyObject {
 
 三种模式，按需选一种。
 
-### 一、使用内置美颜（默认）
+### 一、安装美颜插件
 
-`RTCRoomConfig.config.video.filter` 默认为 `true`，SDK 内部走 gpupixel 管线。gpupixel 本身没有对外暴露参数接口，具体的美颜强度调节请联系 SDK 团队。
+`RTCRoomConfig.config.video.filter` 默认为 `true`。QuickVO 自己不链美颜引擎。没装插件时，这个开关是直通。
+
+启动时安装一次。美颜包这样接：
+
+```swift
+await QuickVOBeauty.install(licenseKey: licenseKey, appID: appID)
+```
+
+它内部调用 `RTCCapturePlugin.install`。自己实现 `RTCCaptureFramePlugin` 的宿主也可以直接安装。后一次 `install` 替换上一次，传 `nil` 卸掉。`RTCRoomBeauty.isPluginLinked` 表示当前有没有插件。
+
+App Store 导出会剥掉主二进制的导出表，所以这一包由宿主安装采集插件，不再用 `dlsym` 找美颜入口。用法见 [docs/rtc-beauty-1.8.19.md](docs/rtc-beauty-1.8.19.md)。
 
 ### 二、完全关闭
 
@@ -1483,7 +1493,7 @@ public enum ConnectError: RoomError {
 | `RoomLiveUrlData` 在对外接口里是空结构体 | **直播 CDN 地址功能对接入方不可用** | 待修复 |
 | 管理员增删无客户端 API | 只能服务端操作 | — |
 | 音频 AEC / NS / AGC 绑定在音频轨创建时 | 通话中改动不生效 | — |
-| 内置美颜参数不可调 | gpupixel 未对外暴露参数 | — |
+| 未安装采集插件时美颜开关无效 | QuickVO 不链美颜引擎，`video.filter` 保持直通 | 启动时调用 `QuickVOBeauty.install` 或 `RTCCapturePlugin.install` |
 
 ---
 
@@ -1516,7 +1526,15 @@ public enum ConnectError: RoomError {
 
 ## 版本与迁移
 
-**1.8.18：** 当前稳定版，与预发布 **1.8.18-15** 同内容。`from: "1.8.0"` 会升到这一版。已经 exact 锁定 `1.8.18-15` 的工程改到 `1.8.18`，行为不变。`1.8.18-14` 及更早的后缀包不是这一稳定版的全部内容。
+**1.8.19：** 正式版，与预发布 **1.8.19-5** 同内容。基于 **1.8.18**，把通话美颜改成宿主安装采集插件。不含白板画布，也不含后续的音频采集改动。已经 exact 锁定 `1.8.19-5` 的工程改到 `1.8.19`，行为不变。这个 tag 替换了之前指向 `1.8.19-5` 的 `1.8.19`，已经解析过旧包的工程要清掉 Swift Package 缓存再解析。上架请 **exact 锁定 `1.8.19`**。`from: "1.8.0"` 会升到更高的正式版，不会停在这一包。用法见 [docs/rtc-beauty-1.8.19.md](docs/rtc-beauty-1.8.19.md)。
+
+```swift
+.package(url: "https://github.com/quickvo/QuickVO.git", exact: "1.8.19")
+```
+
+**1.8.19-5：** 预发布。内容与正式版 **1.8.19** 相同。请改锁 `1.8.19`。
+
+**1.8.18：** 此前稳定版，与预发布 **1.8.18-15** 同内容。已经 exact 锁定 `1.8.18-15` 的工程改到 `1.8.18`，行为不变。`1.8.18-14` 及更早的后缀包不是这一稳定版的全部内容。
 
 ```swift
 .package(url: "https://github.com/quickvo/QuickVO.git", from: "1.8.18")

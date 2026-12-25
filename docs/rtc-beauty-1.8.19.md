@@ -1,14 +1,18 @@
-# RTC 美颜接入（1.8.19-5 测试版）
+# RTC 美颜接入（1.8.19）
 
 本版本把通话美颜从运行时符号查找，改成宿主一次安装、之后只改 QuickVO 开关。
 
-本测试版基于 1.8.18。它不包含 1.8.19 的白板改动，也不包含音频采集改动。
+正式版 **1.8.19** 与预发布 **1.8.19-5** 同内容。它基于 1.8.18，不包含白板画布改动，也不包含音频采集改动。上架请 exact 锁定 `1.8.19`。
+
+```swift
+.package(url: "https://github.com/quickvo/QuickVO.git", exact: "1.8.19")
+```
 
 ## 1. 依赖
 
 通话宿主同时依赖：
 
-- QuickVO `1.8.19-5`
+- QuickVO `1.8.19`
 - `QuickVOBeauty`（QuickVO 美颜附属包）
 - 美颜包中已去掉 QuickVO 挂钩的版本，需提供 `LiveFrameProcessor`
 
@@ -89,7 +93,7 @@ RTCRoomConfig.config.video.filter = true
 
 面板和参数写入保持不变。
 
-HiBro 若原来调用 `LanvizeBeautyHost.startCertificate`，改为 `QuickVOBeauty.install`。`startCertificate` 现在只做美颜鉴权，不再安装通话插件。
+HiBro 若原来调用 `LanvizeBeautyHost.startCertificate`，改为 `QuickVOBeauty.install`。`startCertificate` 现在只做美颜鉴权，不再安装通话插件。已经锁定 `1.8.19-5` 的工程改到 `1.8.19`。
 
 ## 7. 验收
 
