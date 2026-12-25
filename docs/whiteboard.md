@@ -1,144 +1,390 @@
-# 白板接入（1.8.21-1）
+# QuickVO iOS 白板接入
 
-一场会议只有一块白板。房间信令决定这块板在不在；画布是 `RTCWhiteboardView`。手指画在这个视图上，工具按钮由接入方自己做，调用视图上的方法。
+适用版本：`1.8.21-10`
 
-画布页和协作地址都由接入方在 `join` 之前交给引擎。SDK 不内置页面域名，也不从信令地址推导。当前画布页是 `https://quick-draw-board.putplay.cc`。
+```swift
+.package(url: "https://github.com/quickvo/QuickVO.git", exact: "1.8.21-10")
+```
 
-## 1. 配置协作地址
+白板分两层。会议信令负责房间里有没有板；`RTCWhiteboardView` 负责画布。笔画、光标、跟手过程都在白板页里完成，宿主不用转发。
 
-和信令地址同一条路径。必须在这次 `join` 之前配好。`nil` 不会清掉已经配上的值。地址必须是带 host 的绝对 URL，scheme 只能是 `ws`、`wss`、`http`、`https`。
+## 1. 接入前配置
+
+`join` 之前配好地址。SDK 不内置白板域名，也不会从会议 `socketURL` 推导白板地址。改角色的 HTTP 地址由 SDK 从本场已经配好的 `whiteboardURL` 取主机名，把 `wss` 换成 `https`，不用再配一套。
 
 ```swift
 RTCEngine.create(
-    appId,
-    socketURL: signaling,
-    whiteboardURL: collaboration,
-    whiteboardPageURL: URL(string: "https://quick-draw-board.putplay.cc")
+    appId, // 必须是该信令环境已开通白板的应用
+    socketURL: URL(string: "wss://sdk.uatplay.cc/websocket"),
+    whiteboardURL: URL(string: "wss://sdk.uatplay.cc/websocket"),
+    whiteboardPageURL: URL(string: "https://quick-draw-board.uatplay.cc")
 )
-
-// 地址晚到时：
-RTCEngine.engine.configure(whiteboardURL: collaboration, whiteboardPageURL: page)
 ```
 
-`whiteboardURL` 传会议信令地址，例如 `wss://sdk.uatplay.cc/websocket`。画布只取协议和主机，自己连接 `wss://{host}/websocket/whiteboard`。不要先拼成白板路径。
+示例里的地址换成你们当前环境动态拿到的白板地址。页面地址以该环境实际下发的为准。
 
-`join` 把当时的两份地址抄进 `room.whiteboardURL` 和 `room.whiteboardPageURL`，这场会不再变。进房之后再 `configure`，要下一场 `join` 才生效。没配时房间仍能进入，对应字符串为空，这时 `attach` 会失败。
+| 配置 | 含义 |
+|---|---|
+| `socketURL` | 会议信令 |
+| `whiteboardURL` | 传给白板页的 `ws`。页面只取协议和主机，实际连接 `wss://{host}/websocket/whiteboard` |
+| `whiteboardPageURL` | 白板页地址 |
 
-## 2. 房间里的一块板
+`appId` 未开通白板时，连接会被关闭，码为 `4101`。`join` 之后再 `configure`，要等下一场 `join` 才生效。
 
-板号由接入方生成，创建时传入。一个房间不能有第二块板。
+## 2. 房间白板
+
+一场会议一块板。`room.whiteboardId` 为空表示当前没有板。
 
 ```swift
-if room.whiteboardId.isEmpty {
-    try await room.createWhiteboard(id)
-    // 成功返回时 room.whiteboardId 已经是这个 id。不要再 join。
-} else {
-    try await room.joinWhiteboard(room.whiteboardId)
-}
+// 创建者
+try await room.createWhiteboard(boardId)
+// 不要再调 joinWhiteboard
+
+// 其他人：等到 whiteboardStateChanged 给出非空 id
+try await room.joinWhiteboard(room.whiteboardId)
+
+try await room.quitWhiteboard(room.whiteboardId)     // 只离开，不销毁
+try await room.destroyWhiteboard(room.whiteboardId)  // 销毁这块板
 ```
 
-| 方法 | 行为 |
-| --- | --- |
-| `createWhiteboard(id)` | 没有板时创建。同一个 id 再调一次直接成功。已经有另一块板时抛 `ConnectError.whiteboardAlreadyExists`，不发请求。 |
-| `joinWhiteboard(id)` | `id` 必须等于 `room.whiteboardId`，否则抛 `ConnectError.whiteboardUnavailable`。 |
-| `quitWhiteboard(id)` | 自己离开，板还在。没有板时直接成功。 |
-| `destroyWhiteboard(id)` | 拆掉这块板。没有板时直接成功。 |
+| 回调 / 属性 | 含义 |
+|---|---|
+| `room.whiteboardId` | 当前板 id，没有板时为 `""` |
+| `whiteboardStateChanged(room, whiteboardId)` | 开板或关板时回调。空串表示板被关掉 |
+| 房间结束 | 看 `didClose`。画布会收到 `whiteboardDidEnd` |
 
-`whiteboardStateChanged(_:_:)` 只在板号真正变化时回调，可能不在主线程。空字符串表示板没了。退房拆资源不会走这个回调，看 `didClose`。
+创建者在 `createWhiteboard` 成功后就可以 `attach`。其他人必须先 `joinWhiteboard`，且 id 必须等于 `room.whiteboardId`。
 
-对 `ConnectError` 做穷举 `switch` 时，补上 `whiteboardAlreadyExists` 和 `whiteboardUnavailable`。
+`destroyWhiteboard` 成功后，本机 `room.whiteboardId` 会变成 `""`，并回调 `whiteboardStateChanged(room, "")`。销毁后不必再调 `quitWhiteboard`。主持人用同一个会议号重新开板时，即使 id 和上次相同，也会再次回调非空 id。其他人要重新 `joinWhiteboard` 再 `attach`。
+
+白板 JWT 里的 `room_id` 必须等于这块板的 id，也必须等于进房时传给画布的板 id。板 id 和会议号不同时，发票用板 id，不用会议号。
 
 ## 3. 打开画布
 
-一个房间同时只有一个 `RTCWhiteboardView`。全屏时把这一个视图挪到新的控制器上，不要再 `attach`。
+同一房间只保留一块 `RTCWhiteboardView`。全屏时移动这块视图，不要再创建第二块。
 
 ```swift
 let board = RTCWhiteboardView()
 board.delegate = self
-container.addSubview(board)
-// 约束铺满你留给画布的区域。工具条放在这个视图外面。
+view.addSubview(board)
 
-try await board.attach(to: room, nickname: name, sdkToken: token, canWrite: true, role: .writer)
+try await board.attach(
+    to: room,
+    nickname: "Alice",
+    sdkToken: whiteboardJWT,
+    canWrite: true
+)
 ```
 
-`attach` 使用 `room.whiteboardId`、`room.whiteboardURL`、引擎里的 `appId` 和本端用户 id。昵称、SDK JWT、`role`、能不能画由接入方传入。
+`sdkToken` 必须是白板 JWT，不能为空，也不能拿会议 token 代替。空 token 时 `attach` 立即失败。JWT 需包含 `app_id`、`room_id`、`user_id`，其中 `room_id` 等于板 id。
 
-`role` 是中继角色：`.writer` 或 `.viewer`。观众不能画，`canWrite` 对观众无效。写手和观众互换调用 `setRole(_:canWrite:)`，它会重新进房。`setWriteEnabled` 只关本机下笔，不改变角色，也不能把观众变成写手。角色不从 token 推断；token 仍可传入，空字符串会被省略。
+`attach` 仍接受 `role` 参数，用来兼容旧调用。当前中继忽略这个值：这块板第一个连上的人是写手，之后进来的人默认是观众。`boardState` 到达前，`board.role` 是 `.viewer`，`board.canWrite` 是 `false`，界面先按观众显示。
 
-画布挂载完成后推送 `boardReady`，SDK 以此进入协作连接。没收到时才轮询 `isBoardReady`。
-
-遮罩会盖到协作连接成功。`whiteboardDidBecomeReady` 之后才能切工具。加载失败时视图上有 Reload，也可以再调 `reload()`。`reload` 不会重新 `create` 或 `join`。
-
-自己离开：`quitWhiteboard`，然后 `detach()`。别人拆板或房间结束时，视图会自己卸掉并回调 `whiteboardDidEnd`。
-
-## 4. 自定义按钮
-
-按钮只切换功能。线是用户在 `RTCWhiteboardView` 上画出来的，笔画不经过房间信令。
-
-在 `whiteboardDidBecomeReady` 之后调用：
+`attach` 成功后回调 `whiteboardDidBecomeReady`。这时画布已连上，但白板创建者和本机角色可能还没到，继续等 `relayStateDidChange`。SDK 默认隐藏白板页自带的六项 UI，宿主用自己的按钮操作画布。
 
 ```swift
-try await board.setTool(.pen)
-try await board.setPen(color: "#1677ff", width: 4)
-
-try await board.setTool(.line)
-try await board.setDrawOptions(for: .line, fields: [
-    "stroke": .string("#1677ff"),
-    "strokeWidth": .number(4)
-])
-
-try await board.undo()
-try await board.clear()          // 确认框自己做，这里不再弹
-try await board.zoomIn()
-try await board.insertImage(image)
+try await board.setHostChromeVisible(false)
+try await board.setHostChromeVisible(
+    RTCWhiteboardChrome(
+        primaryToolbar: false,
+        drawParamsChrome: false,
+        canvasOperationBar: false,
+        userStatusBar: false,
+        selectionFloatBar: false,
+        followChrome: false
+    )
+)
+let chrome = try await board.hostChromeVisible()
 ```
 
-| 按钮 | 调用 |
-| --- | --- |
-| 选择 / 平移 | `setTool(.select)` / `setTool(.move)` |
-| 自由画笔 | `setTool(.pen)`，颜色和线宽用 `setPen(color:width:)` |
-| 直线 | `setTool(.line)`，颜色和线宽用 `stroke` / `strokeWidth` |
-| 箭头 | `setTool(.arrow)` |
-| 矩形 / 菱形 / 圆 | `setTool(.rect)` / `.rhombus` / `.circle` |
-| 文字 | `setTool(.text)` |
-| 橡皮 | `setTool(.eraser)` |
-| 撤销 / 重做 / 清空 | `undo()` / `redo()` / `clear()` |
-| 是否还能撤销 | `canUndo()` / `canRedo()` / `canClear()`，需要时再拉，SDK 不轮询 |
-| 缩放 | `zoomIn()` / `zoomOut()` / `setZoom(_:)` / `resetViewport()` |
-| 相册图片 | 先选出 `UIImage`，再 `insertImage(_:)`。长边压到 1600，JPEG 0.8，压完超过 1.5MB 会抛 `RTCWhiteboardError.imageTooLarge` |
+六项分别是：一级工具栏、绘制参数、左下角操作条、用户栏、选区浮动条、跟随横幅。
 
-`setTool` 成功后，以及写权限变化时，会回调：
+会中预览用缩略图，不要再挂第二块画布：
+
+```swift
+let image = try await board.snapshot()
+```
+
+离开画布调用 `board.detach()`。房间结束或板被关掉时，回调 `whiteboardDidEnd`。
+
+## 4. 角色和写权限
+
+| 角色 | 效果 |
+|---|---|
+| `.writer` | 可画。光标和跟手过程只在写手之间同步，由页面绘制 |
+| `.viewer` | 不可写。只接收已落笔结果 |
+
+角色由中继决定。不要再靠重新进房或重连切换写手 / 观众。
+
+```swift
+let mine = try await board.setRole(.viewer)
+let results = try await board.setRoles([
+    RTCWhiteboardRoleChange(userId: "user-b", role: .writer)
+])
+try await board.setWriteEnabled(false)
+let canWrite = try await board.writeEnabled()
+```
+
+`setRole` 改自己。`setRoles` 可改一人或多人，包括别人。两者都走网关 HTTP，成功后立刻返回网关结果，不等画布事件。返回值里每项有 `userId`、`role`、`onBoard`。`onBoard == false` 也算成功，表示对方当前不在白板上，下次连上后按新角色生效。
+
+网关不校验调用者身份。观众也可以把别人改成写手，也可以把创建者改成观众。改角色入口给谁，由业务界面决定。写手人数没有上限。
+
+SDK 使用当前白板 `sdkToken` 发请求。`updateToken` 之后用新票。HTTP 200 且响应体 `code == 200` 才算成功。失败时错误信息来自响应体的 `desc`。
+
+`setWriteEnabled` 只限制本机下笔，不改变角色，也不能把观众变成写手。本机能否绘制看 `writeEnabled` / `board.canWrite`。画布已经由白板页按中继角色锁住，宿主不要再按 `role` 锁一遍画布。
 
 ```swift
 func whiteboard(_ board: RTCWhiteboardView, writeEnabled: Bool, tool: RTCWhiteboardTool)
+func whiteboard(_ board: RTCWhiteboardView, relayStateDidChange state: RTCWhiteboardRelayState)
 ```
 
-只读时画布会自己改成 `.move`。按钮高亮以这次回调为准。`canWrite: false` 时绘制、撤销、清空会被画布拒绝，平移和查看仍然可用。
+`relayState.members` 带 `role`。`members()` 仍是在线名单，不含角色。别人进房时不会重推 `boardState`，成员进出看 `membersDidChange`。新人默认是观众，直到下一次角色变化或本机重连。
 
-`setDrawOptions` 没写到的字段保持原样。常用字段：
+只读时除平移外会被切回平移，并禁止绘制、删除、撤销、重做、清空和改对象。
 
-| 工具 | 字段 |
-| --- | --- |
-| `pen` | `color`，`width` |
-| `line` | `stroke`，`strokeWidth`，`opacity`，`strokeDashArrayStr` |
-| `rect` / `rhombus` | `stroke`，`fill`，`strokeWidth`，`cornerRadius`，`opacity` |
-| `circle` | `stroke`，`fill`，`strokeWidth`，`opacity` |
-| `arrow` | `stroke`，`fill`，`strokeWidth`，`opacity` |
-| `text` | `fill`，`fontSize`，`fontFamily`，`textAlign` |
+从 `1.8.21-9` 升级时：
 
-## 5. 连接、token、成员
+- `setRole` 不再盖 loading，也不再二次回调 `whiteboardDidBecomeReady`
+- `setRole` 现在返回 `[RTCWhiteboardRoleResult]`
+- 后进房的人即使以前传 `role: .writer`，连上后也是观众，需要被授权后才能画
+- 给别人开写权限用 `setRoles`
+
+## 5. 工具
 
 ```swift
-func whiteboard(_ board: RTCWhiteboardView, connectionDidChange connection: RTCWhiteboardConnection)
-func whiteboard(_ board: RTCWhiteboardView, membersDidChange members: [RTCWhiteboardMember])
-func whiteboardTokenWillExpire(_ board: RTCWhiteboardView)
-func whiteboard(_ board: RTCWhiteboardView, tokenUpdateSucceeded: Bool, description: String?)
+try await board.setTool(.pen)
+let tool = try await board.currentTool()
+let remembered = try await board.rememberedTool()
+try await board.setTemporaryTool(.select)
+try await board.rollbackTool()
 ```
 
-`RTCWhiteboardConnection.closedByServer` 表示服务端主动关掉协作连接（关闭码 4101–4105，例如 token 过期）。SDK 不会自动重连。换好 JWT 后调用 `updateToken(_:)`，用户确认后再 `reconnect()`。
+可用工具：`select`、`move`、`rect`、`rhombus`、`circle`、`arrow`、`line`、`pen`、`text`、`eraser`。
 
-`whiteboardTokenWillExpire` 没有剩余秒数。换成新的 SDK JWT 后调用 `updateToken(_:)`，结果看 `tokenUpdateSucceeded`。
+插图不是工具。不要把插图当成 `setTool` 的参数。
 
-`members` 不含本机，字段是 `userId` 和 `nickname`。
+## 6. 绘制参数
 
-网页自带的工具条、绘制参数、左下角操作栏和右下角用户栏会在连接时关掉。协作重连成功后会再关一次。
+```swift
+let options = try await board.drawOptions()
+try await board.setPen(color: "#ff0000", width: 4)
+try await board.setDrawOptions(for: .rect, fields: [
+    "stroke": .string("#111111"),
+    "fill": .string("#ffffff"),
+    "strokeWidth": .number(2),
+    "opacity": .number(1)
+])
+```
+
+只传要改的字段。
+
+| 工具 | 字段 |
+|---|---|
+| 矩形 / 菱形 / 圆 | `stroke`、`fill`、`strokeWidth`、`opacity`、`strokeDashArrayStr`、`cornerRadius` |
+| 线 | `stroke`、`strokeWidth`、`opacity`、`strokeDashArrayStr` |
+| 笔 | `color`、`width`、`decimate`、`liveFps` |
+| 箭头 | `fill`、`stroke`、`strokeWidth`、`opacity`、`headLengthRatio`、`headMaxPx`、`shaftHalfPx`、`headFlareRatio` |
+| 文字 | `fontFamily`、`fontSize`、`fill`、`backgroundColor`、`fontWeight`、`fontStyle`、`underline`、`linethrough`、`textAlign` |
+| 图片插入样式 | `setImageOptions`：`borderStroke`、`borderStrokeWidth`、`previewStroke`、`previewFill` |
+
+`strokeDashArrayStr` 为空是实线，`"8 4"` 是虚线。`textAlign` 为 `left` / `center` / `right`。`fontStyle` 为 `normal` / `italic`。文字 `backgroundColor` 传空串表示无底色。
+
+橡皮只切工具。当前版本没有橡皮粗细，也没有笔透明度。
+
+## 7. 选区、翻转、换图、删除
+
+选中变化、拖动、缩放、旋转后，页面会推选区，不要轮询。
+
+```swift
+func whiteboard(_ board: RTCWhiteboardView, selectionDidChange snapshot: RTCWhiteboardSelection)
+
+let snapshot = try await board.selectionSnapshot()
+try await board.patchSelection(["flipX": .bool(true)])
+try await board.patchSelection(["flipY": .bool(true)])
+try await board.patchSelection([
+    "fontSize": .number(24),
+    "fill": .string("#111111")
+])
+```
+
+- `kind == .none`：隐藏属性面板和浮动按钮
+- 单选一张图片：可换图，也可开关外框
+- 翻转对多选也可做
+- 多选时 `display` 为空，多选信息在 `multi`
+- 改几何用 `display` 的场景坐标
+- 把按钮叠在选区旁边，用 `viewportBounds` 和 `canvasClientRect`
+- 外框按钮高亮读 `display.imageFrame`。非图片时为 `false`
+
+```swift
+try await board.replaceImage(image) // 仅当前单选且对象是图片
+try await board.patchSelection(["imageFrame": .bool(true)])
+try await board.patchSelection(["imageFrame": .bool(!(snapshot.display?.imageFrame ?? false))])
+try await board.deleteSelection()   // 单选、多选都可以删
+try await board.copySelection()
+try await board.pasteSelection()
+```
+
+换图会保留位置、宽高、旋转、翻转、透明度、描边和外框。未选中、多选、选中的不是图片、上一次换图还没完成、或解码期间图片被删时失败。
+
+`deleteSelection` 成功返回 `true`。没有选区、只读或对象不可删时返回 `false`。删除会进入撤销栈，并同步到房间。
+
+也可不自绘浮动条：把 `selectionFloatBar` 留为 `true`，页面自带翻转、层级和删除；单选图片时还有替换和外框。
+
+## 8. 插图、撤销、缩放
+
+```swift
+try await board.insertImage(image)
+try board.openImagePickerAndInsert()
+try await board.undo()
+try await board.redo()
+try await board.clear()
+try await board.zoomIn()
+try await board.zoomOut()
+try await board.resetViewport()
+try await board.setZoom(1.25)
+let zoom = try await board.zoom()
+
+let canUndo = try await board.canUndo()
+let canRedo = try await board.canRedo()
+let canClear = try await board.canClear()
+```
+
+`insertImage` 把图片插到当前视口中心。`openImagePickerAndInsert` 弹出系统选图并插入视口中心，必须在按钮点击的同步调用里直接调，不要丢进稍后才执行的异步任务，否则 iOS WebView 可能弹不出选图。跨域或宿主自己选图时，继续用 `insertImage`。
+
+`clear()` 不弹确认框，清之前先看 `canClear()`。
+
+```swift
+func whiteboard(_ board: RTCWhiteboardView, zoomDidChange zoom: Double)
+func whiteboard(_ board: RTCWhiteboardView, undoRedoDidChange state: RTCWhiteboardUndoRedo)
+```
+
+## 9. 画布外观
+
+```swift
+try await board.setBackgroundColor("#ffffff")
+try await board.setBackgroundColor("")          // 透明
+try await board.setGridVisible(true)
+try await board.setSelectionColor("#4c8dff")
+try await board.setSelectionBorderColor("#4c8dff")
+try await board.setImageSmoothingEnabled(true)
+try await board.setTargetFindTolerance(8)
+try await board.setRetinaScalingEnabled(true)
+try await board.setPreserveObjectStacking(true)
+```
+
+对应都有 getter。文字底色 `backgroundColor` 和画布背景色不是同一个设置。
+
+## 10. 连接状态
+
+| 界面 | SDK 状态 |
+|---|---|
+| 已连接 | `.ready` |
+| 连接中 / 不稳定 | `.connecting`，或 `.disconnected(reconnecting: true, attempt:)` |
+| 已断开 | `.disconnected(reconnecting: false, attempt:)`，或 `.closedByServer` |
+
+也可主动读取：
+
+```swift
+let state = try await board.serviceState()
+```
+
+服务端主动关闭时不会自动重连：
+
+| code | 含义 | 处理 |
+|---|---|---|
+| 4101 | 白板未开通，或 appId 未开通白板 | 检查 appId 和环境 |
+| 4102 / 4103 | 进房参数异常 | 检查板 id、userId、appId、ws |
+| 4104 | token 过期 | 换票后 `updateToken`，再 `reconnect()` |
+| 4105 | token 无效 | 同上 |
+
+普通断线由页面自动重连，宿主不要重复调 `reconnect()`。加载失败可调 `board.reload()`。
+
+## 11. Token
+
+会议 token 和白板 token 是两条线。`RTCRoom.updateToken` 不会刷新白板连接。
+
+`attach` 必须传入白板 JWT。JWT 需包含 `app_id`、`room_id`、`user_id`。`room_id` 必须等于板 id。向业务后台取票，不要传空串。改角色也用这张白板 JWT，不需要管理票，客户端也不需要 `app_secret`。
+
+1. `attach` 传入白板 JWT
+2. 收到 `whiteboardTokenWillExpire` 后向业务后台换票
+3. 调用 `board.updateToken(newToken)`
+4. 用 `tokenUpdateSucceeded` 看结果
+5. 若已经因 4104 / 4105 断开，换票后仍要 `reconnect()`
+
+## 12. 成员和键盘
+
+```swift
+func whiteboard(_ board: RTCWhiteboardView, membersDidChange members: [RTCWhiteboardMember], totalCount: Int)
+func whiteboard(_ board: RTCWhiteboardView, keyboard event: RTCWhiteboardKeyboardEvent)
+
+let roster = try await board.members()
+```
+
+成员列表不含本机，也不带角色。角色看 `relayState.members`。光标和名字由白板页绘制，宿主不用画。键盘事件给自定义快捷键用。跟随别人时，目标 `userId` 从这份成员列表取，也可以用最新操作里的 `userId`。
+
+## 13. 白板创建者
+
+白板创建者由白板页给出，不要从房间信令或会议创建者去猜。创建者是这块白板第一个成功连上中继的人。会议创建者不等于白板创建者。中继仍可把创建者改成观众。
+
+`boardReady` 或 `whiteboardDidBecomeReady` 时，创建者可能还没到。`creatorUserId` 为空表示状态帧还没到，继续等，不要显示成“没有创建者”。
+
+```swift
+let creator = board.creatorUserId
+let state = try await board.relayState()
+
+func whiteboard(_ board: RTCWhiteboardView, relayStateDidChange state: RTCWhiteboardRelayState)
+```
+
+推荐先听 `relayStateDidChange`。漏听或晚进房时，再调一次 `relayState()`。不要轮询。
+
+`state.members` 含本机，并带 `role`，只是状态帧当时的快照。成员列表仍以 `members()` 为准。判断本机是不是创建者：`creatorUserId` 等于本机 userId。
+
+`reload`、画布失败或 `detach` 后清空。
+
+## 14. 最新编辑
+
+远端每来一次操作，页面就立刻推一次，包括画笔、对象、缩放和拖动画布。不要轮询。
+
+```swift
+let latest = board.latestOperation
+
+func whiteboard(_ board: RTCWhiteboardView, latestOperationDidChange operation: RTCWhiteboardLatestOperation)
+```
+
+`userId`、`nickname` 是最新操作的人。`event` 是操作类型。`operations` 是当前这一条操作的原始内容。还没有人操作时，`userId` 为空。这个 `userId` 可以传给 `startFollow`。若最新操作的是本机，`startFollow` 会返回 `false`。若产品上的“最新编辑”不应包含纯拖动画布，宿主可忽略 `event == "viewport:sync"`。
+
+`reload`、画布失败或 `detach` 后清空。改角色不再重连，板上内容还在。
+
+## 15. 视角跟随
+
+跟随的是对方当前看见的场景矩形，不是同一个缩放值。手机竖屏跟随电脑横屏时，本机会把对方整块可见区域装进自己的屏幕。
+
+| | |
+|---|---|
+| 谁能被跟随 | 写手。观众可以跟随别人，不能被跟随 |
+| 谁可以跟随 | 写手和观众 |
+| 开始 | `startFollow(userId)`。返回 `false` 表示没有开始：目标是自己、不在房间里，或者是观众 |
+| 退出 | `stopFollow()`；或本机自己平移、滚轮缩放、双指捏合、点重置视图。切工具不会退出 |
+| 对方离开 / 变成观众 | 自动退出，并回调跟随状态 |
+
+```swift
+let started = try await board.startFollow(userId)
+try await board.stopFollow()
+let state = try await board.followState()
+let following = board.follow
+
+func whiteboard(_ board: RTCWhiteboardView, followDidChange state: RTCWhiteboardFollowState)
+```
+
+未跟随时 `followingUserId`、`followingNickname` 都为空。开始、停止、被跟随者离开、本机自己平移或缩放，都会回调。不要轮询。
+
+会议里 SDK 默认隐藏用户栏，页面左下角的「跟随 xxx」不会出现。宿主用自己的按钮调用上面的接口，并用 `followDidChange` 显示「正在跟随 xxx」和停止入口。跟随中任意工具下都可以双指缩放，手机上捏合就能退出。
+
+换板、`reload`、画布失败或 `detach` 后跟随结束。对方被改成观众后，页面会自动退出跟随。
+
+## 16. 本版本不包含
+
+- 笔透明度、橡皮粗细
+- 三角、平行四边形、折线、曲线
+- 客户端自绘光标
+- 宿主侧单独的层级调整接口。需要层级时保留内置选区浮动条
