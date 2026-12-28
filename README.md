@@ -19,7 +19,7 @@
 [简介](#简介) · [环境要求](#环境要求) · [安装](#安装) · [工程配置](#工程配置) · [快速开始](#快速开始)
 
 **核心 API**
-[核心概念](#核心概念) · [引擎 RTCEngine](#引擎-rtcengine) · [房间 RTCRoom](#房间-rtcroom) · [房间委托](#房间委托-rtcroomdelegate) · [参与者与轨道](#参与者与轨道) · [视频渲染](#视频渲染) · [本地音视频控制](#本地音视频控制) · [采集配置](#采集配置)
+[核心概念](#核心概念) · [引擎 RTCEngine](#引擎-rtcengine) · [房间 RTCRoom](#房间-rtcroom) · [房间委托](#房间委托-rtcroomdelegate) · [参与者与轨道](#参与者与轨道) · [视频渲染](#视频渲染) · [本地音视频控制](#本地音视频控制) · [音频通路](#音频通路) · [采集配置](#采集配置)
 
 **业务模块**
 [发布与订阅](#发布与订阅) · [Simulcast 大小流](#simulcast-大小流) · [屏幕共享](#屏幕共享) · [房间管控](#房间管控) · [语音识别与翻译](#语音识别与翻译) · [白板](#白板) · [直播 CDN](#直播-cdn) · [网络与质量监控](#网络与质量监控) · [P2P](#p2p) · [美颜与自定义视频处理](#美颜与自定义视频处理) · [断线重连](#断线重连)
@@ -403,7 +403,8 @@ func didClose(_ room: RTCRoom, _ code: Int?, _ desc: String?)
 | `receivePublished(_ room:_ sub:)` | 远端有新流可订阅（仅 `.manual` 订阅模式） |
 | `didSubscribed(_ room:_ sub:)` | 订阅成功 |
 | `audioSessionRouteChange(_ room:_ route:)` | 音频路由变化（插拔耳机、连蓝牙） |
-| `audioSessionInterrupt(_ room:_ type:)` | 音频被打断（来电等） |
+| `audioPathDidChange(_ room:_ state:)` | 采集通路状态变化。开麦 UI 以 `phase == .capturing` 为准，见[音频通路](#音频通路) |
+| `audioSessionInterrupt(_ room:_ type:)` | 音频被打断（来电等）。回调里不要关麦、改路由或 `setActive` |
 | `updateAudioLevel(_ room:_ participant:)` | 房间级音量刷新，需先配置采样间隔 |
 | `liveDidSetPlaybackUrls(_ room:_ urls:)` | 直播 CDN 地址下发 |
 | `roomForbidSetDidChange(_ room:_ current:_ latestActions:)` | 房间级禁用集合变化 |
@@ -632,7 +633,7 @@ public enum RTCAudioRouteError {
 
 **通话期间不要自己写 `AVAudioSession`**（`setCategory`、`setMode`、`overrideOutputAudioPort`、`setPreferredInput`、`setActive`），路由一律通过 SDK 的接口写。自写会让会话重新配置，正是断音和被拉回蓝牙的来源。
 
-**采集自愈**：引擎启动 1 秒后仍没有麦克风回调，或开麦期间输入持续 5 秒数字全零，SDK 会重建一次音频图（分别限频 10 秒、30 秒），日志见 `capture_stalled` / `capture_silent selfheal`。
+**采集通路（1.8.24 起）**：开麦是否真正在送活采集，看 `audioPathDidChange` 的 `phase`，不要只看 `microphone=on`。当前麦采不到时 SDK 自己回本机麦；本机麦也不可用时进入 `failed`。宿主不要再实现 `audioRouteUnusable`，也不要在回调里自行 `setAudioRoute`。完整接法见[音频通路](#音频通路)和 [docs/audio-path.md](docs/audio-path.md)。
 
 ### 回铃
 
@@ -683,6 +684,45 @@ try await room.join(token, roomId, option)
 room.localPartipant.isMultitaskingCameraAccessSupported   // -> Bool
 room.localPartipant.isMultitaskingCameraAccessEnabled = true
 ```
+
+---
+
+## 音频通路
+
+从 **1.8.24** 起，开麦是否真正在送活采集，看 `RTCRoomDelegate.audioPathDidChange` 的 `AudioPathState`，不要只看 `microphone=on`。
+
+```swift
+func audioPathDidChange(_ room: RTCRoom, _ state: AudioPathState) {
+    micButtonOn = state.micIntent
+    micLive = state.phase == .capturing
+    routeLabel = state.liveRoute
+    captureMicLabel = state.captureMicName
+    if state.phase == .failed {
+        showMicFailed(state.reason)
+    }
+}
+```
+
+| phase | 含义 |
+| --- | --- |
+| `idle` | 不在通话 |
+| `listening` | 在会里，输入关，播放可继续 |
+| `capturing` | 当前麦租约有效，本端正在送活采集 |
+| `recovering` | 在等格式、重建或换麦 |
+| `interrupted` | 系统占着音频 |
+| `failed` | 没权限、CallKit 不能改口、或本机麦不可用 |
+
+宿主必须改：
+
+1. 实现 `audioPathDidChange`，同时展示 `liveRoute` 和 `captureMicName`。
+2. 删除 `audioRouteUnusable` 以及回调里的自救 `setAudioRoute`。
+3. CallKit 继续转发 `audioSessionDidActivate`。
+4. 中断回调里不关麦、不改路由、不 `setActive`。
+5. 用户手选继续走 `setAudioRoute` / `enableSpeaker`。
+6. `failed` 时改掉开麦成功 UI。
+7. 通话中不要调用 `RoomAuidioTool.checkRecordAndPlay`。
+
+`setAudioRoute`、`enableSpeaker`、`availableAudioRoutes`、`currentAudioRoute`、`desiredAudioRoute`、`enableMicrophone` 仍可用。完整接法见 [docs/audio-path.md](docs/audio-path.md)。
 
 ---
 
@@ -1553,11 +1593,13 @@ public enum ConnectError: RoomError {
 
 ## 版本与迁移
 
-**1.8.23：** 当前稳定版。修复默认音频抖动缓冲。`RTCRoomConfig.config.audioJitterBufferMaxPackets` 仍默认 `-1`，但从这一包起实际写入 `200`，不再把 `-1` 交给 WebRTC。`1.8.18-13` 到 `1.8.22` 会把 `-1` 夹成 `20` 包，弱网会议容易卡顿、电音。接收端 NetEq 的快速加速也改为关闭，积压后按普通加速追延迟。宿主仍可在进房前设 `20...1000`，弱网可继续显式用 `500`。默认路径日志应看到 `[webrtc] audio_jitter_buffer_max_packets=200`。用法见[音频抖动缓冲](#音频抖动缓冲)。房间流量上报的心跳字段、单位和周期不变，客户端改用会话累计账本，避免重建连接后少报。白板宿主 API 与 **1.8.22** 相同，完整说明见 [docs/whiteboard.md](docs/whiteboard.md)。`from: "1.8.20"` 会升到这一版。
+**1.8.24：** 当前稳定版。音频采集和路由改由 SDK 统一管理。宿主实现 `audioPathDidChange`，用 `AudioPathState.phase` 画麦；`microphone=on` 只表示意图。开麦后当前麦采不到时，SDK 自己回到本机麦。`failed` 才是开麦失败。删除 `audioRouteUnusable` 和回调里的自救 `setAudioRoute`。中断回调里不要关麦、改路由或 `setActive`。通话中不要调用 `RoomAuidioTool.checkRecordAndPlay`。完整接法见[音频通路](#音频通路)和 [docs/audio-path.md](docs/audio-path.md)。抖动缓冲、流量上报和白板与 **1.8.23** 相同。`from: "1.8.20"` 会升到这一版。
 
 ```swift
-.package(url: "https://github.com/quickvo/QuickVO.git", from: "1.8.23")
+.package(url: "https://github.com/quickvo/QuickVO.git", from: "1.8.24")
 ```
+
+**1.8.23：** 修复默认音频抖动缓冲。`RTCRoomConfig.config.audioJitterBufferMaxPackets` 仍默认 `-1`，但从这一包起实际写入 `200`，不再把 `-1` 交给 WebRTC。`1.8.18-13` 到 `1.8.22` 会把 `-1` 夹成 `20` 包，弱网会议容易卡顿、电音。接收端 NetEq 的快速加速也改为关闭，积压后按普通加速追延迟。宿主仍可在进房前设 `20...1000`，弱网可继续显式用 `500`。默认路径日志应看到 `[webrtc] audio_jitter_buffer_max_packets=200`。用法见[音频抖动缓冲](#音频抖动缓冲)。房间流量上报的心跳字段、单位和周期不变，客户端改用会话累计账本，避免重建连接后少报。白板宿主 API 与 **1.8.22** 相同，完整说明见 [docs/whiteboard.md](docs/whiteboard.md)。
 
 **1.8.21-2：** 预发布。内容与 **1.8.21-1** 相同，另把美颜从 `dlsym` 改成直接调用。App Store 导出会剥掉主二进制导出表，`dlsym` 找不到入口，所以这一包由宿主调用 `RTCCapturePlugin.install`。`QuickVOBeauty.install` 会做这件事。没装插件时 `video.filter` 仍是直通。采集路由和白板与 **1.8.21-1** 一样。`from: "1.8.20"` 不会升到这一包。已经 exact 锁定 `1.8.21-1` 的工程要改到 `1.8.21-2`。
 

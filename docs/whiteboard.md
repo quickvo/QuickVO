@@ -1,9 +1,9 @@
 # QuickVO iOS 白板接入
 
-适用版本：`1.8.23`
+适用版本：`1.8.24`
 
 ```swift
-.package(url: "https://github.com/quickvo/QuickVO.git", exact: "1.8.23")
+.package(url: "https://github.com/quickvo/QuickVO.git", exact: "1.8.24")
 ```
 
 白板分两层。会议信令负责房间里有没有板；`RTCWhiteboardView` 负责画布。笔画、光标、跟手过程都在白板页里完成，宿主不用转发。
@@ -159,7 +159,7 @@ func whiteboard(_ board: RTCWhiteboardView, relayStateDidChange state: RTCWhiteb
 
 只读时除平移外会被切回平移，并禁止绘制、删除、撤销、重做、清空和改对象。
 
-从 `1.8.22` 升级到 `1.8.23` 时，白板宿主 API 不变。SDK 发给白板页的请求 `id` 改为字符串 `qv-ios-N`，宿主不用改调用。
+从 `1.8.22` 升级到 `1.8.23` 时，白板宿主 API 不变。SDK 发给白板页的请求 `id` 改为字符串 `qv-ios-N`，宿主不用改调用。从 `1.8.23` 升级到 `1.8.24` 时，白板宿主 API 不变。
 
 从 `1.8.21` 升级时：
 
