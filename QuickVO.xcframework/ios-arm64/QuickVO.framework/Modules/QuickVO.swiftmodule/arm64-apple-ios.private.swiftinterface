@@ -1722,6 +1722,19 @@ public struct RTCWhiteboardLatestOperation : Swift::Equatable, Swift::Sendable {
   public static let none: QuickVO::RTCWhiteboardLatestOperation
   public static func == (a: QuickVO::RTCWhiteboardLatestOperation, b: QuickVO::RTCWhiteboardLatestOperation) -> Swift::Bool
 }
+public struct RTCWhiteboardRoleUpdate : Swift::Equatable, Swift::Sendable {
+  public var success: Swift::Bool
+  public var role: QuickVO::RTCWhiteboardRole
+  public var desc: Swift::String?
+  public init(success: Swift::Bool, role: QuickVO::RTCWhiteboardRole, desc: Swift::String? = nil)
+  public static func == (a: QuickVO::RTCWhiteboardRoleUpdate, b: QuickVO::RTCWhiteboardRoleUpdate) -> Swift::Bool
+}
+public struct RTCWhiteboardDestroyResult : Swift::Equatable, Swift::Sendable {
+  public var success: Swift::Bool
+  public var desc: Swift::String?
+  public init(success: Swift::Bool, desc: Swift::String? = nil)
+  public static func == (a: QuickVO::RTCWhiteboardDestroyResult, b: QuickVO::RTCWhiteboardDestroyResult) -> Swift::Bool
+}
 public struct RTCWhiteboardRoleChange : Swift::Equatable, Swift::Sendable {
   public var userId: Swift::String
   public var role: QuickVO::RTCWhiteboardRole
@@ -1824,6 +1837,7 @@ public protocol RTCWhiteboardDelegate : AnyObject {
   func whiteboard(_ board: QuickVO::RTCWhiteboardView, followDidChange state: QuickVO::RTCWhiteboardFollowState)
   func whiteboard(_ board: QuickVO::RTCWhiteboardView, latestOperationDidChange operation: QuickVO::RTCWhiteboardLatestOperation)
   func whiteboard(_ board: QuickVO::RTCWhiteboardView, relayStateDidChange state: QuickVO::RTCWhiteboardRelayState)
+  func whiteboardDidDestroy(_ board: QuickVO::RTCWhiteboardView)
   func whiteboard(_ board: QuickVO::RTCWhiteboardView, keyboard event: QuickVO::RTCWhiteboardKeyboardEvent)
   func whiteboardTokenWillExpire(_ board: QuickVO::RTCWhiteboardView)
   func whiteboard(_ board: QuickVO::RTCWhiteboardView, tokenUpdateSucceeded: Swift::Bool, description: Swift::String?)
@@ -1842,6 +1856,7 @@ extension QuickVO::RTCWhiteboardDelegate {
   public func whiteboard(_ board: QuickVO::RTCWhiteboardView, followDidChange state: QuickVO::RTCWhiteboardFollowState)
   public func whiteboard(_ board: QuickVO::RTCWhiteboardView, latestOperationDidChange operation: QuickVO::RTCWhiteboardLatestOperation)
   public func whiteboard(_ board: QuickVO::RTCWhiteboardView, relayStateDidChange state: QuickVO::RTCWhiteboardRelayState)
+  public func whiteboardDidDestroy(_ board: QuickVO::RTCWhiteboardView)
   public func whiteboard(_ board: QuickVO::RTCWhiteboardView, keyboard event: QuickVO::RTCWhiteboardKeyboardEvent)
   public func whiteboardTokenWillExpire(_ board: QuickVO::RTCWhiteboardView)
   public func whiteboard(_ board: QuickVO::RTCWhiteboardView, tokenUpdateSucceeded: Swift::Bool, description: Swift::String?)
@@ -1858,6 +1873,7 @@ public enum RTCWhiteboardError : Foundation::LocalizedError {
   case contentProcessFailed
   case notReady
   case tokenMissing
+  case destroyed
   public var errorDescription: Swift::String? {
     get
   }
@@ -1953,9 +1969,11 @@ public enum RTCWhiteboardError : Foundation::LocalizedError {
   @_Concurrency::MainActor final public func snapshot() async throws -> UIKit::UIImage
   @_Concurrency::MainActor final public func setWriteEnabled(_ enabled: Swift::Bool) async throws
   @discardableResult
-  @_Concurrency::MainActor final public func setRole(_ role: QuickVO::RTCWhiteboardRole) async throws -> [QuickVO::RTCWhiteboardRoleResult]
+  @_Concurrency::MainActor final public func setRole(_ role: QuickVO::RTCWhiteboardRole) async throws -> QuickVO::RTCWhiteboardRoleUpdate
   @discardableResult
   @_Concurrency::MainActor final public func setRoles(_ changes: [QuickVO::RTCWhiteboardRoleChange]) async throws -> [QuickVO::RTCWhiteboardRoleResult]
+  @discardableResult
+  @_Concurrency::MainActor final public func destroyCollaboration() async throws -> QuickVO::RTCWhiteboardDestroyResult
   @_Concurrency::MainActor final public func updateToken(_ token: Swift::String) async throws
   @_Concurrency::MainActor final public func reconnect() async throws
   @_Concurrency::MainActor final public func openImagePickerAndInsert() throws
