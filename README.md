@@ -750,7 +750,7 @@ public struct RoomVideoCropping {
 
 | 取值 | 行为 |
 | --- | --- |
-| `-1`（默认） | 保持当前 WebRTC 库自己的初始值 |
+| `-1`（默认） | 写入 `200`，即当前 WebRTC 库自己的初始容量 |
 | `20...1000` | 原样写入。弱网可以先试 `500` |
 | 小于 `20` 且不是 `-1` | 按 `20` 写入 |
 | 大于 `1000` | 按 `1000` 写入 |
@@ -761,9 +761,11 @@ public struct RoomVideoCropping {
 RTCRoomConfig.config.audioJitterBufferMaxPackets = 500
 ```
 
-只在新建 PeerConnection 时生效：进房、进房重试、SFU 全量重建、新建 P2P。已经连上的那条连接做 ICE 重启时，仍用它创建时的值，不会因为中途改了这个属性而失败。确认是否写上，看日志 `[webrtc] audio_jitter_buffer_max_packets=`。
+只在新建 PeerConnection 时生效：进房、进房重试、SFU 全量重建、新建 P2P。已经连上的那条连接做 ICE 重启时，仍用它创建时的值，不会因为中途改了这个属性而失败。确认是否写上，看日志 `[webrtc] audio_jitter_buffer_max_packets=`。默认路径应看到 `200`。
 
 从 **1.8.18-13** 起提供，稳定版 **1.8.18** 包含这一接口。见[版本与迁移](#版本与迁移)。
+
+**1.8.18-13** 到 **1.8.22**，默认 `-1` 会被写进连接，WebRTC 137 再把它夹成 `20` 包，弱网时更容易卡顿、电音。从 **1.8.23** 起，`-1` 实际写入 `200`。不要再依赖把 `-1` 原样写进 `RTCConfiguration`。
 
 ### 房间级音量回调
 
@@ -1093,7 +1095,7 @@ try await board.setPen(color: "#1677ff", width: 4)
 | `room.whiteboardURL` | 进房时抄下的协作地址。未配置、未入房或会话结束时为空 |
 | `room.whiteboardPageURL` | 进房时抄下的画布页。未配置时 `attach` 失败 |
 
-`whiteboardURL` 传会议信令地址，例如 `wss://host/websocket`。画布只取协议和主机，自己连接 `wss://{host}/websocket/whiteboard`。`role` 用 `.writer` 或 `.viewer`；观众不能画。换角色调用 `setRole`，它会重新进房。`setWriteEnabled` 只关本机下笔。就绪以画布推送的 `boardReady` 为准。
+`whiteboardURL` 传会议信令地址，例如 `wss://host/websocket`。画布只取协议和主机，自己连接 `wss://{host}/websocket/whiteboard`。编辑权限用 `setWriteEnabled`，`true` 可写，`false` 只看。`setRole` 仍可用，内部转到写权限。就绪以 `whiteboardDidBecomeReady` 为准。完整说明见 [docs/whiteboard.md](docs/whiteboard.md)。
 
 `whiteboardStateChanged` 只在板号变化时回调，可能不在主线程。空字符串表示板没了。一个房间只放一个 `RTCWhiteboardView`，全屏时挪走这一个视图。`whiteboardDidBecomeReady` 之后才能 `setTool`。直线的颜色用 `setDrawOptions(for: .line, fields:)` 的 `stroke` / `strokeWidth`，不要用 `setPen`。图片用 `insertImage`，长边 1600、超过 1.5MB 会拒绝。服务端关闭协作连接（4101–4105）不会自动重连。token 过期（4104 / 4105）先 `updateToken`，再 `reconnect()`。
 
@@ -1551,6 +1553,12 @@ public enum ConnectError: RoomError {
 
 ## 版本与迁移
 
+**1.8.23：** 当前稳定版。修复默认音频抖动缓冲。`RTCRoomConfig.config.audioJitterBufferMaxPackets` 仍默认 `-1`，但从这一包起实际写入 `200`，不再把 `-1` 交给 WebRTC。`1.8.18-13` 到 `1.8.22` 会把 `-1` 夹成 `20` 包，弱网会议容易卡顿、电音。接收端 NetEq 的快速加速也改为关闭，积压后按普通加速追延迟。宿主仍可在进房前设 `20...1000`，弱网可继续显式用 `500`。默认路径日志应看到 `[webrtc] audio_jitter_buffer_max_packets=200`。用法见[音频抖动缓冲](#音频抖动缓冲)。房间流量上报的心跳字段、单位和周期不变，客户端改用会话累计账本，避免重建连接后少报。白板宿主 API 与 **1.8.22** 相同，完整说明见 [docs/whiteboard.md](docs/whiteboard.md)。`from: "1.8.20"` 会升到这一版。
+
+```swift
+.package(url: "https://github.com/quickvo/QuickVO.git", from: "1.8.23")
+```
+
 **1.8.21-2：** 预发布。内容与 **1.8.21-1** 相同，另把美颜从 `dlsym` 改成直接调用。App Store 导出会剥掉主二进制导出表，`dlsym` 找不到入口，所以这一包由宿主调用 `RTCCapturePlugin.install`。`QuickVOBeauty.install` 会做这件事。没装插件时 `video.filter` 仍是直通。采集路由和白板与 **1.8.21-1** 一样。`from: "1.8.20"` 不会升到这一包。已经 exact 锁定 `1.8.21-1` 的工程要改到 `1.8.21-2`。
 
 ```swift
@@ -1563,7 +1571,7 @@ public enum ConnectError: RoomError {
 .package(url: "https://github.com/quickvo/QuickVO.git", exact: "1.8.21-1")
 ```
 
-**1.8.20：** 当前稳定版。基于 1.8.18 的采集路由修复，不含 1.8.19 白板画布。已连接的蓝牙麦先试；如果采不到，通话会在扬声器和听筒之间换，并用内置麦继续试，直到产出缓冲。没落地的路由写入不算用户选择。蓝牙麦持续数字零不算采集成功，会回到当时路由上的内置麦并重新开始播放。`from: "1.8.0"` 会升到这一版。
+**1.8.20：** 基于 1.8.18 的采集路由修复，不含 1.8.19 白板画布。已连接的蓝牙麦先试；如果采不到，通话会在扬声器和听筒之间换，并用内置麦继续试，直到产出缓冲。没落地的路由写入不算用户选择。蓝牙麦持续数字零不算采集成功，会回到当时路由上的内置麦并重新开始播放。`from: "1.8.0"` 会升到这一版。
 
 ```swift
 .package(url: "https://github.com/quickvo/QuickVO.git", from: "1.8.20")
@@ -1601,7 +1609,7 @@ public enum ConnectError: RoomError {
 .package(url: "https://github.com/quickvo/QuickVO.git", exact: "1.8.18-14")
 ```
 
-**1.8.18-13：** 可以设置音频抖动缓冲的最大包数。进房前写 `RTCRoomConfig.config.audioJitterBufferMaxPackets = 500`。`-1` 是默认，保持 WebRTC 库自己的初始值。`20...1000` 原样生效，更小抬到 20，更大收到 1000。离会不会清掉这个值；`RTCEngine.destroy()` 恢复 `-1`。新建连接时生效，已有连接的 ICE 重启仍用创建时的值。日志是 `[webrtc] audio_jitter_buffer_max_packets=`。用法见[音频抖动缓冲](#音频抖动缓冲)。请 **exact 锁定 `1.8.18-13`**。
+**1.8.18-13：** 可以设置音频抖动缓冲的最大包数。进房前写 `RTCRoomConfig.config.audioJitterBufferMaxPackets = 500`。`-1` 是默认。`20...1000` 原样生效，更小抬到 20，更大收到 1000。离会不会清掉这个值；`RTCEngine.destroy()` 恢复 `-1`。新建连接时生效，已有连接的 ICE 重启仍用创建时的值。日志是 `[webrtc] audio_jitter_buffer_max_packets=`。这一包到 **1.8.22** 曾把默认 `-1` 写进连接，WebRTC 137 会夹成 `20` 包；**1.8.23** 起把 `-1` 写成 `200`。用法见[音频抖动缓冲](#音频抖动缓冲)。请 **exact 锁定 `1.8.18-13`**。
 
 ```swift
 .package(url: "https://github.com/quickvo/QuickVO.git", exact: "1.8.18-13")
