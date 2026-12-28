@@ -1722,6 +1722,13 @@ public struct RTCWhiteboardLatestOperation : Swift::Equatable, Swift::Sendable {
   public static let none: QuickVO::RTCWhiteboardLatestOperation
   public static func == (a: QuickVO::RTCWhiteboardLatestOperation, b: QuickVO::RTCWhiteboardLatestOperation) -> Swift::Bool
 }
+public struct RTCWhiteboardWriteUpdate : Swift::Equatable, Swift::Sendable {
+  public var success: Swift::Bool
+  public var writeEnabled: Swift::Bool
+  public var desc: Swift::String?
+  public init(success: Swift::Bool, writeEnabled: Swift::Bool, desc: Swift::String? = nil)
+  public static func == (a: QuickVO::RTCWhiteboardWriteUpdate, b: QuickVO::RTCWhiteboardWriteUpdate) -> Swift::Bool
+}
 public struct RTCWhiteboardRoleUpdate : Swift::Equatable, Swift::Sendable {
   public var success: Swift::Bool
   public var role: QuickVO::RTCWhiteboardRole
@@ -1799,8 +1806,9 @@ public enum RTCWhiteboardValue : Swift::Equatable, Swift::Sendable {
 public struct RTCWhiteboardMember : Swift::Equatable, Swift::Sendable {
   public let userId: Swift::String
   public let nickname: Swift::String
+  public let writeEnabled: Swift::Bool?
   public let role: QuickVO::RTCWhiteboardRole?
-  public init(userId: Swift::String, nickname: Swift::String, role: QuickVO::RTCWhiteboardRole? = nil)
+  public init(userId: Swift::String, nickname: Swift::String, role: QuickVO::RTCWhiteboardRole? = nil, writeEnabled: Swift::Bool? = nil)
   public static func == (a: QuickVO::RTCWhiteboardMember, b: QuickVO::RTCWhiteboardMember) -> Swift::Bool
 }
 public struct RTCWhiteboardCloseError : Swift::Equatable, Swift::Sendable {
@@ -1874,6 +1882,7 @@ public enum RTCWhiteboardError : Foundation::LocalizedError {
   case notReady
   case tokenMissing
   case destroyed
+  case leftCollaboration
   public var errorDescription: Swift::String? {
     get
   }
@@ -1890,6 +1899,9 @@ public enum RTCWhiteboardError : Foundation::LocalizedError {
     get
   }
   @_Concurrency::MainActor final public var role: QuickVO::RTCWhiteboardRole {
+    get
+  }
+  @_Concurrency::MainActor final public var leftCollaboration: Swift::Bool {
     get
   }
   @_Concurrency::MainActor final public var follow: QuickVO::RTCWhiteboardFollowState {
@@ -1967,7 +1979,8 @@ public enum RTCWhiteboardError : Foundation::LocalizedError {
   @_Concurrency::MainActor final public func gridVisible() async throws -> Swift::Bool
   @_Concurrency::MainActor final public func setGridVisible(_ visible: Swift::Bool) async throws
   @_Concurrency::MainActor final public func snapshot() async throws -> UIKit::UIImage
-  @_Concurrency::MainActor final public func setWriteEnabled(_ enabled: Swift::Bool) async throws
+  @discardableResult
+  @_Concurrency::MainActor final public func setWriteEnabled(_ enabled: Swift::Bool) async throws -> QuickVO::RTCWhiteboardWriteUpdate
   @discardableResult
   @_Concurrency::MainActor final public func setRole(_ role: QuickVO::RTCWhiteboardRole) async throws -> QuickVO::RTCWhiteboardRoleUpdate
   @discardableResult
@@ -1976,6 +1989,8 @@ public enum RTCWhiteboardError : Foundation::LocalizedError {
   @_Concurrency::MainActor final public func destroyCollaboration() async throws -> QuickVO::RTCWhiteboardDestroyResult
   @_Concurrency::MainActor final public func updateToken(_ token: Swift::String) async throws
   @_Concurrency::MainActor final public func reconnect() async throws
+  @_Concurrency::MainActor final public func leaveCollaboration() async throws
+  @_Concurrency::MainActor final public func resumeCollaboration() async throws
   @_Concurrency::MainActor final public func openImagePickerAndInsert() throws
   @_Concurrency::MainActor final public func insertImage(_ image: UIKit::UIImage) async throws
   @_Concurrency::MainActor final public func replaceImage(_ image: UIKit::UIImage) async throws

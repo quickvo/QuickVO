@@ -1,16 +1,18 @@
 # QuickVO iOS 白板接入
 
-适用版本：`1.8.21`
+适用版本：`1.8.22`
 
 ```swift
-.package(url: "https://github.com/quickvo/QuickVO.git", exact: "1.8.21")
+.package(url: "https://github.com/quickvo/QuickVO.git", exact: "1.8.22")
 ```
 
 白板分两层。会议信令负责房间里有没有板；`RTCWhiteboardView` 负责画布。笔画、光标、跟手过程都在白板页里完成，宿主不用转发。
 
+宿主和画布之间统一用布尔值表示编辑权限：`true` 可编辑，`false` 只看。不要再向画布传 `role`。
+
 ## 1. 接入前配置
 
-`join` 之前配好地址。SDK 不内置白板域名，也不会从会议 `socketURL` 推导白板地址。改别人角色时，HTTP 地址由 SDK 从本场已经配好的 `whiteboardURL` 取主机名，把 `wss` 换成 `https`，不用再配一套。
+`join` 之前配好地址。SDK 不内置白板域名，也不会从会议 `socketURL` 推导白板地址。改别人权限时，HTTP 地址由 SDK 从本场已经配好的 `whiteboardURL` 取主机名，把 `wss` 换成 `https`，不用再配一套。
 
 ```swift
 RTCEngine.create(
@@ -69,6 +71,8 @@ try await room.destroyWhiteboard(room.whiteboardId)
 
 先销毁中继上的板，其他人会收到 `whiteboardDidDestroy` 和关闭码 `4108`。再销毁房间信令上的板，其他人会收到 `whiteboardStateChanged(room, "")`。不要先调 `room.destroyWhiteboard`，否则本机画布会被拆掉，画布销毁就调不成了。
 
+只让本机离开画布、别人继续用这块板时，不要走上面的销毁流程。见第 10 节 `leaveCollaboration()`。
+
 ## 3. 打开画布
 
 同一房间只保留一块 `RTCWhiteboardView`。全屏时移动这块视图，不要再创建第二块。
@@ -88,9 +92,11 @@ try await board.attach(
 
 `sdkToken` 必须是白板 JWT，不能为空，也不能拿会议 token 代替。空 token 时 `attach` 立即失败。JWT 需包含 `app_id`、`room_id`、`user_id`，其中 `room_id` 等于板 id。
 
-`attach` 仍接受 `role` 参数，用来兼容旧调用。当前中继忽略这个值：这块板第一个连上的人是写手，之后进来的人默认是观众。`boardState` 到达前，`board.role` 是 `.viewer`，`board.canWrite` 是 `false`，界面先按观众显示。
+`attach` 仍接受 `role` 参数，用来兼容旧调用。SDK 不会把 `role` 传给白板页。`canWrite` 只决定收到中继状态前的初始编辑权限。这块板第一个连上的人可编辑，之后进来的人默认只看。后进房的人即使传 `canWrite: true`，连上后仍只能观看，直到自己调 `setWriteEnabled(true)`，或被业务后台授权。
 
-`attach` 成功后回调 `whiteboardDidBecomeReady`。这时画布已连上，但白板创建者和本机角色可能还没到，继续等 `relayStateDidChange`。SDK 默认隐藏白板页自带的六项 UI，宿主用自己的按钮操作画布。
+`boardState` 到达前，`board.canWrite` 是 `false`，`board.role` 是 `.viewer`，界面先按只读显示。
+
+`attach` 成功后回调 `whiteboardDidBecomeReady`。这时画布已连上，但白板创建者和本机编辑权限可能还没到，继续等 `relayStateDidChange` 和 `writeEnabled`。SDK 默认隐藏白板页自带的六项 UI，宿主用自己的按钮操作画布。
 
 ```swift
 try await board.setHostChromeVisible(false)
@@ -117,47 +123,50 @@ let image = try await board.snapshot()
 
 离开画布调用 `board.detach()`。房间结束或板被关掉时，回调 `whiteboardDidEnd`。
 
-## 4. 角色和写权限
+## 4. 编辑权限
 
-| 角色 | 效果 |
+| `writeEnabled` | 效果 |
 |---|---|
-| `.writer` | 可画。光标和跟手过程只在写手之间同步，由页面绘制 |
-| `.viewer` | 不可写。只接收已落笔结果 |
+| `true` | 可画。光标和跟手过程只在可编辑成员之间同步，由页面绘制 |
+| `false` | 不可写。只接收已落笔结果 |
 
-角色由中继决定。不要再靠重新进房或重连切换写手 / 观众。
+编辑权限由中继决定。不要再靠重新进房或重连切换可写 / 只读。切换权限不需要重新 `init` + `connect`。
 
 ```swift
-let mine = try await board.setRole(.viewer)
+let mine = try await board.setWriteEnabled(false)
 let results = try await board.setRoles([
     RTCWhiteboardRoleChange(userId: "user-b", role: .writer)
 ])
-try await board.setWriteEnabled(false)
 let canWrite = try await board.writeEnabled()
 ```
 
-`setRole` 只改本机。它走白板页方法，经已连接的中继改角色，不需要 HTTP。返回 `RTCWhiteboardRoleUpdate`，里面有 `success`、`role`、`desc`。`success == false` 时角色不变。必须已经连上中继。同一时间只允许一次改角色。
+`setWriteEnabled` 只改本机。它走白板页方法，经已连接的中继改编辑权限，不需要 HTTP。返回 `RTCWhiteboardWriteUpdate`，里面有 `success`、`writeEnabled`、`desc`。`success == false` 时权限不变。必须已经连上中继。同一时间只允许一次改权限。接口本身不校验谁能开启编辑：任何在线成员都能给自己开启，创建者也能关闭自己的编辑权限。入口给谁，由业务界面决定。
 
-`setRoles` 用来改别人、批量改，或给还没进房的人预设角色。只改自己时，SDK 会转给 `setRole`。改别人时走网关 HTTP，成功后立刻返回，不等画布事件。返回值里每项有 `userId`、`role`、`onBoard`。`onBoard == false` 也算成功，表示对方当前不在白板上，下次连上后按新角色生效。
+`setRole` 仍可用，内部转到 `setWriteEnabled`：`.writer` 对应 `true`，`.viewer` 对应 `false`。新代码请直接用 `setWriteEnabled`。
 
-网关 HTTP 不校验调用者身份。观众也可以把别人改成写手，也可以把创建者改成观众。改角色入口给谁，由业务界面决定。写手人数没有上限。改别人时 SDK 使用当前白板 `sdkToken`。HTTP 200 且响应体 `code == 200` 才算成功。
+`setRoles` 用来改别人、批量改，或给还没进房的人预设权限。只改自己时，SDK 会转给 `setWriteEnabled`。改别人时走网关 HTTP，成功后立刻返回，不等画布事件。返回值里每项有 `userId`、`role`、`onBoard`。网关仍用 `w` / `v`：`.writer` 可写，`.viewer` 只看。`onBoard == false` 也算成功，表示对方当前不在白板上，下次连上后按新权限生效。
 
-`setWriteEnabled` 只限制本机下笔，不改变角色，也不能把观众变成写手。本机能否绘制看 `writeEnabled` / `board.canWrite`。画布已经由白板页按中继角色锁住，宿主不要再按 `role` 锁一遍画布。
+网关 HTTP 不校验调用者身份。只读成员也可以把别人改成可写，也可以把创建者改成只读。改权限入口给谁，由业务界面决定。可写人数没有上限。改别人时 SDK 使用当前白板 `sdkToken`。HTTP 200 且响应体 `code == 200` 才算成功。
+
+本机能否绘制看 `writeEnabled()` / `board.canWrite`。画布已经由白板页按中继确认的编辑权限锁住，宿主不要再按 `role` 锁一遍画布。
 
 ```swift
 func whiteboard(_ board: RTCWhiteboardView, writeEnabled: Bool, tool: RTCWhiteboardTool)
 func whiteboard(_ board: RTCWhiteboardView, relayStateDidChange state: RTCWhiteboardRelayState)
 ```
 
-`relayState.members` 带 `role`。`members()` 仍是在线名单，不含角色。别人进房时不会重推 `boardState`，成员进出看 `membersDidChange`。新人默认是观众。要让自己可写，调 `setRole(.writer)`；要让别人可写，调 `setRoles` 或由业务后台授权。
+`relayState.members` 带 `writeEnabled`。旧字段 `role` 仍会按同样含义填上，方便过渡。`members()` 仍是在线名单，不含编辑权限。别人进房时不会重推 `boardState`，成员进出看 `membersDidChange`。新人默认只看。要让自己可写，调 `setWriteEnabled(true)`；要让别人可写，调 `setRoles` 或由业务后台授权。
 
 只读时除平移外会被切回平移，并禁止绘制、删除、撤销、重做、清空和改对象。
 
-从 `1.8.21-10` 升级时：
+从 `1.8.21` 升级时：
 
-- `setRole` 改为只改本机，返回值从 `[RTCWhiteboardRoleResult]` 变成 `RTCWhiteboardRoleUpdate`
-- 改自己不再走 HTTP
-- 新增 `destroyCollaboration()` 和 `whiteboardDidDestroy`
-- 关闭码 `4108` 表示白板已被创建者销毁，不能 `reconnect()`
+- 编辑权限改成布尔值 `writeEnabled`。`relayState.members` 读 `writeEnabled`，不要再依赖 `role`
+- `setWriteEnabled` 改为经中继改本机编辑权限，返回 `RTCWhiteboardWriteUpdate`。它不再只是本机落笔开关
+- `setRole` 仍可用，内部转到 `setWriteEnabled`
+- `attach` 不再向白板页传 `role`
+- 新增 `leaveCollaboration()`、`resumeCollaboration()`、`board.leftCollaboration`
+- 画布背景可设为透明。`RTCWhiteboardView` 和内部 WebView 已改为透明底
 
 ## 5. 工具
 
@@ -272,7 +281,8 @@ func whiteboard(_ board: RTCWhiteboardView, undoRedoDidChange state: RTCWhiteboa
 
 ```swift
 try await board.setBackgroundColor("#ffffff")
-try await board.setBackgroundColor("")          // 透明
+try await board.setBackgroundColor("transparent") // 透明，也可传 ""
+try await board.setBackgroundColor("rgba(255, 255, 255, 0.5)")
 try await board.setGridVisible(true)
 try await board.setSelectionColor("#4c8dff")
 try await board.setSelectionBorderColor("#4c8dff")
@@ -284,13 +294,16 @@ try await board.setPreserveObjectStacking(true)
 
 对应都有 getter。文字底色 `backgroundColor` 和画布背景色不是同一个设置。
 
-## 10. 连接状态和销毁
+`setCanvasBackgroundColor` 在 SDK 里对应 `setBackgroundColor`。传 `transparent` 或空串后，白板页去掉自身底色，透出宿主页面。半透明颜色也会透出宿主页面。从未设置过背景时，白板页保持默认深色底。SDK 已把 `RTCWhiteboardView` 和内部 WebView 设为透明，宿主把这块视图叠在自己的背景上即可。加载中的遮罩仍是不透明白色，避免闪一下。
+
+## 10. 连接状态、离开协作和销毁
 
 | 界面 | SDK 状态 |
 |---|---|
 | 已连接 | `.ready` |
 | 连接中 / 不稳定 | `.connecting`，或 `.disconnected(reconnecting: true, attempt:)` |
 | 已断开 | `.disconnected(reconnecting: false, attempt:)`，或 `.closedByServer` |
+| 本机已离开协作 | `.idle`，且 `board.leftCollaboration == true` |
 
 也可主动读取：
 
@@ -310,6 +323,24 @@ let state = try await board.serviceState()
 
 普通断线由页面自动重连，宿主不要重复调 `reconnect()`。加载失败可调 `board.reload()`。`4108` 之后不要自动重载，再连会开出一块新白板。
 
+任何成员都可以只让本机离开协作，别人和白板本身不受影响：
+
+```swift
+try await board.leaveCollaboration()
+try await board.resumeCollaboration() // 重新进房，不重载 HTML
+try await board.reload()              // 重载页面后再连
+```
+
+`leaveCollaboration()` 之后：
+
+- 本机与中继断开，停止自动重连
+- 成员、创建者、跟随、最新编辑被清空
+- 本地画布内容保留。之后的编辑只在本地生效，不会同步给其他人
+- `board.leftCollaboration` 变为 `true`，连接状态变为 `.idle`
+- 不会调用 `room.quitWhiteboard`，也不会销毁这块板
+
+未进房时调用没有副作用。离开后不要调 `reconnect()`，应调 `resumeCollaboration()` 或 `reload()`。`leaveCollaboration()` 也不等于 `detach()`：画布还在，只是不再协作。
+
 只有白板创建者能销毁中继上的板：
 
 ```swift
@@ -317,7 +348,7 @@ let result = try await board.destroyCollaboration()
 func whiteboardDidDestroy(_ board: RTCWhiteboardView)
 ```
 
-非创建者调用时 `success == false`，连接保持。销毁成功后，所有人都会收到 `whiteboardDidDestroy`，连接以 `4108` 关闭。本地画布笔迹不会自动清掉。SDK 会清掉创建者、成员角色、跟随和最新编辑，并禁止 `reconnect()`。宿主收到后自行关闭白板，或重新开板后再 `attach` / `reload()`。
+非创建者调用时 `success == false`，连接保持。销毁成功后，所有人都会收到 `whiteboardDidDestroy`，连接以 `4108` 关闭。本地画布笔迹不会自动清掉。SDK 会清掉创建者、成员权限、跟随和最新编辑，并禁止 `reconnect()`。宿主收到后自行关闭白板，或重新开板后再 `attach` / `reload()`。
 
 `destroyCollaboration()` 不会调用 `room.destroyWhiteboard`。会议里要让房间也变成没有板，还要再调房间销毁。
 
@@ -325,7 +356,7 @@ func whiteboardDidDestroy(_ board: RTCWhiteboardView)
 
 会议 token 和白板 token 是两条线。`RTCRoom.updateToken` 不会刷新白板连接。
 
-`attach` 必须传入白板 JWT。JWT 需包含 `app_id`、`room_id`、`user_id`。`room_id` 必须等于板 id。向业务后台取票，不要传空串。改别人角色时也用这张白板 JWT，不需要管理票，客户端也不需要 `app_secret`。改自己角色不走 HTTP。
+`attach` 必须传入白板 JWT。JWT 需包含 `app_id`、`room_id`、`user_id`。`room_id` 必须等于板 id。向业务后台取票，不要传空串。改别人权限时也用这张白板 JWT，不需要管理票，客户端也不需要 `app_secret`。改自己权限不走 HTTP。
 
 1. `attach` 传入白板 JWT
 2. 收到 `whiteboardTokenWillExpire` 后向业务后台换票
@@ -342,11 +373,11 @@ func whiteboard(_ board: RTCWhiteboardView, keyboard event: RTCWhiteboardKeyboar
 let roster = try await board.members()
 ```
 
-成员列表不含本机，也不带角色。角色看 `relayState.members`。光标和名字由白板页绘制，宿主不用画。键盘事件给自定义快捷键用。跟随别人时，目标 `userId` 从这份成员列表取，也可以用最新操作里的 `userId`。
+成员列表不含本机，也不带编辑权限。权限看 `relayState.members[].writeEnabled`。光标和名字由白板页绘制，宿主不用画。键盘事件给自定义快捷键用。跟随别人时，目标 `userId` 从这份成员列表取，也可以用最新操作里的 `userId`。
 
 ## 13. 白板创建者
 
-白板创建者由白板页给出，不要从房间信令或会议创建者去猜。创建者是这块白板第一个成功连上中继的人。会议创建者不等于白板创建者。中继仍可把创建者改成观众。只有创建者能 `destroyCollaboration()`。
+白板创建者由白板页给出，不要从房间信令或会议创建者去猜。创建者是这块白板第一个成功连上中继的人。会议创建者不等于白板创建者。中继仍可把创建者改成只读。只有创建者能 `destroyCollaboration()`。
 
 `boardReady` 或 `whiteboardDidBecomeReady` 时，创建者可能还没到。`creatorUserId` 为空表示状态帧还没到，继续等，不要显示成“没有创建者”。
 
@@ -359,9 +390,9 @@ func whiteboard(_ board: RTCWhiteboardView, relayStateDidChange state: RTCWhiteb
 
 推荐先听 `relayStateDidChange`。漏听或晚进房时，再调一次 `relayState()`。不要轮询。
 
-`state.members` 含本机，并带 `role`，只是状态帧当时的快照。成员列表仍以 `members()` 为准。判断本机是不是创建者：`creatorUserId` 等于本机 userId。
+`state.members` 含本机，并带 `writeEnabled`，只是状态帧当时的快照。成员列表仍以 `members()` 为准。判断本机是不是创建者：`creatorUserId` 等于本机 userId。
 
-`reload`、画布失败、销毁或 `detach` 后清空。
+`reload`、画布失败、离开协作、销毁或 `detach` 后清空。
 
 ## 14. 最新编辑
 
@@ -375,7 +406,7 @@ func whiteboard(_ board: RTCWhiteboardView, latestOperationDidChange operation: 
 
 `userId`、`nickname` 是最新操作的人。`event` 是操作类型。`operations` 是当前这一条操作的原始内容。还没有人操作时，`userId` 为空。这个 `userId` 可以传给 `startFollow`。若最新操作的是本机，`startFollow` 会返回 `false`。若产品上的“最新编辑”不应包含纯拖动画布，宿主可忽略 `event == "viewport:sync"`。
 
-`reload`、画布失败、销毁或 `detach` 后清空。改角色不再重连，板上内容还在。
+`reload`、画布失败、离开协作、销毁或 `detach` 后清空。改编辑权限不再重连，板上内容还在。
 
 ## 15. 视角跟随
 
@@ -383,11 +414,11 @@ func whiteboard(_ board: RTCWhiteboardView, latestOperationDidChange operation: 
 
 | | |
 |---|---|
-| 谁能被跟随 | 写手。观众可以跟随别人，不能被跟随 |
-| 谁可以跟随 | 写手和观众 |
-| 开始 | `startFollow(userId)`。返回 `false` 表示没有开始：目标是自己、不在房间里，或者是观众 |
+| 谁能被跟随 | 可编辑成员。只读成员可以跟随别人，不能被跟随 |
+| 谁可以跟随 | 可编辑成员和只读成员 |
+| 开始 | `startFollow(userId)`。返回 `false` 表示没有开始：目标是自己、不在房间里，或者当前只读 |
 | 退出 | `stopFollow()`；或本机自己平移、滚轮缩放、双指捏合、点重置视图。切工具不会退出 |
-| 对方离开 / 变成观众 | 自动退出，并回调跟随状态 |
+| 对方离开 / 变成只读 | 自动退出，并回调跟随状态 |
 
 ```swift
 let started = try await board.startFollow(userId)
@@ -402,7 +433,7 @@ func whiteboard(_ board: RTCWhiteboardView, followDidChange state: RTCWhiteboard
 
 会议里 SDK 默认隐藏用户栏，页面左下角的「跟随 xxx」不会出现。宿主用自己的按钮调用上面的接口，并用 `followDidChange` 显示「正在跟随 xxx」和停止入口。跟随中任意工具下都可以双指缩放，手机上捏合就能退出。
 
-换板、`reload`、画布失败、销毁或 `detach` 后跟随结束。对方被改成观众后，页面会自动退出跟随。
+换板、`reload`、画布失败、离开协作、销毁或 `detach` 后跟随结束。对方被改成只读后，页面会自动退出跟随。
 
 ## 16. 本版本不包含
 
