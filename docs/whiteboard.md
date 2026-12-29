@@ -1,9 +1,9 @@
 # QuickVO iOS 白板接入
 
-适用版本：`1.8.24`
+适用版本：`1.8.26`
 
 ```swift
-.package(url: "https://github.com/quickvo/QuickVO.git", exact: "1.8.24")
+.package(url: "https://github.com/quickvo/QuickVO.git", from: "1.8.26")
 ```
 
 白板分两层。会议信令负责房间里有没有板；`RTCWhiteboardView` 负责画布。笔画、光标、跟手过程都在白板页里完成，宿主不用转发。
@@ -296,7 +296,7 @@ try await board.setPreserveObjectStacking(true)
 
 对应都有 getter。文字底色 `backgroundColor` 和画布背景色不是同一个设置。
 
-`setCanvasBackgroundColor` 在 SDK 里对应 `setBackgroundColor`。传 `transparent` 或空串后，白板页去掉自身底色，透出宿主页面。半透明颜色也会透出宿主页面。从未设置过背景时，白板页保持默认深色底。SDK 已把 `RTCWhiteboardView` 和内部 WebView 设为透明，宿主把这块视图叠在自己的背景上即可。加载中的遮罩仍是不透明白色，避免闪一下。
+`setCanvasBackgroundColor` 在 SDK 里对应 `setBackgroundColor`。传 `transparent` 或空串后，白板页去掉自身底色，透出宿主页面。半透明颜色也会透出宿主页面。`RTCWhiteboardView` 在每次重新加载画布页后，会先把背景设为 `#ffffff`，并打开点状网格。宿主仍可在 `whiteboardDidBecomeReady` 之后改背景或关掉网格。SDK 已把 `RTCWhiteboardView` 和内部 WebView 设为透明，宿主把这块视图叠在自己的背景上即可。加载中的遮罩仍是不透明白色，避免闪一下。
 
 ## 10. 连接状态、离开协作和销毁
 
