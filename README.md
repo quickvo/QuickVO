@@ -633,7 +633,7 @@ public enum RTCAudioRouteError {
 
 **通话期间不要自己写 `AVAudioSession`**（`setCategory`、`setMode`、`overrideOutputAudioPort`、`setPreferredInput`、`setActive`），路由一律通过 SDK 的接口写。自写会让会话重新配置，正是断音和被拉回蓝牙的来源。
 
-**采集通路（1.8.24 起）**：开麦是否真正在送活采集，看 `audioPathDidChange` 的 `phase`，不要只看 `microphone=on`。当前麦采不到时 SDK 自己回本机麦；本机麦也不可用时进入 `failed`。宿主不要再实现 `audioRouteUnusable`，也不要在回调里自行 `setAudioRoute`。完整接法见[音频通路](#音频通路)和 [docs/audio-path.md](docs/audio-path.md)。
+**采集通路（1.8.24 起，当前包 1.8.25）**：开麦是否真正在送活采集，看 `audioPathDidChange` 的 `phase`，不要只看 `microphone=on`。当前麦采不到时 SDK 自己回本机麦；本机麦也不可用时进入 `failed`。宿主不要再实现 `audioRouteUnusable`，也不要在回调里自行 `setAudioRoute`。**1.8.24 开麦后会崩，请升到 1.8.25。** 完整接法见[音频通路](#音频通路)和 [docs/audio-path.md](docs/audio-path.md)。
 
 ### 回铃
 
@@ -689,7 +689,7 @@ room.localPartipant.isMultitaskingCameraAccessEnabled = true
 
 ## 音频通路
 
-从 **1.8.24** 起，开麦是否真正在送活采集，看 `RTCRoomDelegate.audioPathDidChange` 的 `AudioPathState`，不要只看 `microphone=on`。
+从 **1.8.24** 起，开麦是否真正在送活采集，看 `RTCRoomDelegate.audioPathDidChange` 的 `AudioPathState`，不要只看 `microphone=on`。当前包是 **1.8.25**；停在 1.8.24 的工程开麦后会崩。
 
 ```swift
 func audioPathDidChange(_ room: RTCRoom, _ state: AudioPathState) {
@@ -1593,11 +1593,14 @@ public enum ConnectError: RoomError {
 
 ## 版本与迁移
 
-**1.8.24：** 当前稳定版。音频采集和路由改由 SDK 统一管理。宿主实现 `audioPathDidChange`，用 `AudioPathState.phase` 画麦；`microphone=on` 只表示意图。开麦后当前麦采不到时，SDK 自己回到本机麦。`failed` 才是开麦失败。删除 `audioRouteUnusable` 和回调里的自救 `setAudioRoute`。中断回调里不要关麦、改路由或 `setActive`。通话中不要调用 `RoomAuidioTool.checkRecordAndPlay`。完整接法见[音频通路](#音频通路)和 [docs/audio-path.md](docs/audio-path.md)。抖动缓冲、流量上报和白板与 **1.8.23** 相同。`from: "1.8.20"` 会升到这一版。
+**1.8.25：** 当前稳定版。修复 1.8.24 开麦后在 `audio.device.que` 上的崩溃。采集回调不再对同一条串行队列做 `sync`。宿主接法与 **1.8.24** 相同。`from: "1.8.24"` 会升到这一版。已经 exact 锁定 `1.8.24` 的工程要改到 `1.8.25`。
+- 验收：开麦后进程不崩，日志出现 `[av] audio_path phase=capturing`。`audio.device.que` 上没有 `EXC_BREAKPOINT`。
 
 ```swift
-.package(url: "https://github.com/quickvo/QuickVO.git", from: "1.8.24")
+.package(url: "https://github.com/quickvo/QuickVO.git", from: "1.8.25")
 ```
+
+**1.8.24：** 音频采集和路由改由 SDK 统一管理。宿主实现 `audioPathDidChange`，用 `AudioPathState.phase` 画麦；`microphone=on` 只表示意图。开麦后当前麦采不到时，SDK 自己回到本机麦。`failed` 才是开麦失败。删除 `audioRouteUnusable` 和回调里的自救 `setAudioRoute`。中断回调里不要关麦、改路由或 `setActive`。通话中不要调用 `RoomAuidioTool.checkRecordAndPlay`。完整接法见[音频通路](#音频通路)和 [docs/audio-path.md](docs/audio-path.md)。抖动缓冲、流量上报和白板与 **1.8.23** 相同。这一包开麦后会在采集回调里崩溃，请改用 **1.8.25**。
 
 **1.8.23：** 修复默认音频抖动缓冲。`RTCRoomConfig.config.audioJitterBufferMaxPackets` 仍默认 `-1`，但从这一包起实际写入 `200`，不再把 `-1` 交给 WebRTC。`1.8.18-13` 到 `1.8.22` 会把 `-1` 夹成 `20` 包，弱网会议容易卡顿、电音。接收端 NetEq 的快速加速也改为关闭，积压后按普通加速追延迟。宿主仍可在进房前设 `20...1000`，弱网可继续显式用 `500`。默认路径日志应看到 `[webrtc] audio_jitter_buffer_max_packets=200`。用法见[音频抖动缓冲](#音频抖动缓冲)。房间流量上报的心跳字段、单位和周期不变，客户端改用会话累计账本，避免重建连接后少报。白板宿主 API 与 **1.8.22** 相同，完整说明见 [docs/whiteboard.md](docs/whiteboard.md)。
 
