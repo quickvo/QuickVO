@@ -633,7 +633,7 @@ public enum RTCAudioRouteError {
 
 **通话期间不要自己写 `AVAudioSession`**（`setCategory`、`setMode`、`overrideOutputAudioPort`、`setPreferredInput`、`setActive`），路由一律通过 SDK 的接口写。自写会让会话重新配置，正是断音和被拉回蓝牙的来源。
 
-**采集通路（1.8.24 起，当前包 1.8.27）**：开麦是否真正在送活采集，看 `audioPathDidChange` 的 `phase`，不要只看 `microphone=on`。当前麦采不到时 SDK 自己回本机麦；本机麦也不可用时进入 `failed`。宿主不要再实现 `audioRouteUnusable`，也不要在回调里自行 `setAudioRoute`。**1.8.24 开麦后会崩。1.8.25 进房后对端可能无声。1.8.26 在路由选择器选已连接的蓝牙设备后，可能把路由写回扬声器。请升到 1.8.27。** 完整接法见[音频通路](#音频通路)和 [docs/audio-path.md](docs/audio-path.md)。
+**采集通路（1.8.24 起，当前包 1.8.28）**：开麦是否真正在送活采集，看 `audioPathDidChange` 的 `phase`，不要只看 `microphone=on`。当前麦采不到时 SDK 自己回本机麦；本机麦也不可用时进入 `failed`。宿主不要再实现 `audioRouteUnusable`，也不要在回调里自行 `setAudioRoute`。**1.8.24 开麦后会崩。1.8.25 进房后对端可能无声。1.8.26 在路由选择器选已连接的蓝牙设备后，可能把路由写回扬声器。请升到 1.8.28。** 音频通路与 **1.8.27** 相同。完整接法见[音频通路](#音频通路)和 [docs/audio-path.md](docs/audio-path.md)。
 
 ### 回铃
 
@@ -689,7 +689,7 @@ room.localPartipant.isMultitaskingCameraAccessEnabled = true
 
 ## 音频通路
 
-从 **1.8.24** 起，开麦是否真正在送活采集，看 `RTCRoomDelegate.audioPathDidChange` 的 `AudioPathState`，不要只看 `microphone=on`。当前包是 **1.8.27**。停在 1.8.24 的工程开麦后会崩。停在 1.8.25 的工程，进房后对端可能无声。停在 1.8.26 的工程，路由选择器选已连接的蓝牙设备后，可能被写回扬声器。
+从 **1.8.24** 起，开麦是否真正在送活采集，看 `RTCRoomDelegate.audioPathDidChange` 的 `AudioPathState`，不要只看 `microphone=on`。当前包是 **1.8.28**。停在 1.8.24 的工程开麦后会崩。停在 1.8.25 的工程，进房后对端可能无声。停在 1.8.26 的工程，路由选择器选已连接的蓝牙设备后，可能被写回扬声器。音频通路与 **1.8.27** 相同。
 
 ```swift
 func audioPathDidChange(_ room: RTCRoom, _ state: AudioPathState) {
@@ -1135,9 +1135,9 @@ try await board.setPen(color: "#1677ff", width: 4)
 | `room.whiteboardURL` | 进房时抄下的协作地址。未配置、未入房或会话结束时为空 |
 | `room.whiteboardPageURL` | 进房时抄下的画布页。未配置时 `attach` 失败 |
 
-`whiteboardURL` 传会议信令地址，例如 `wss://host/websocket`。画布只取协议和主机，自己连接 `wss://{host}/websocket/whiteboard`。编辑权限用 `setWriteEnabled`，`true` 可写，`false` 只看。`setRole` 仍可用，内部转到写权限。就绪以 `whiteboardDidBecomeReady` 为准。画布就绪后默认白底并打开点状网格；宿主仍可再改背景或关掉网格。完整说明见 [docs/whiteboard.md](docs/whiteboard.md)。
+`whiteboardURL` 传会议信令地址，例如 `wss://host/websocket`。画布只取协议和主机，自己连接 `wss://{host}/websocket/whiteboard`。编辑权限用 `setWriteEnabled`，`true` 可写，`false` 只看。`setRole` 仍可用，内部转到写权限。就绪以 `whiteboardDidBecomeReady` 为准。画布就绪后默认白底并打开点状网格；宿主仍可再改背景或关掉网格。本场由本机 `createWhiteboard` 创建的板，`attach` 会带上 `creatorUserId`。完整说明见 [docs/whiteboard.md](docs/whiteboard.md)。
 
-`whiteboardStateChanged` 只在板号变化时回调，可能不在主线程。空字符串表示板没了。一个房间只放一个 `RTCWhiteboardView`，全屏时挪走这一个视图。`whiteboardDidBecomeReady` 之后才能 `setTool`。直线的颜色用 `setDrawOptions(for: .line, fields:)` 的 `stroke` / `strokeWidth`，不要用 `setPen`。图片用 `insertImage`，长边 1600、超过 1.5MB 会拒绝。服务端关闭协作连接（4101–4105）不会自动重连。token 过期（4104 / 4105）先 `updateToken`，再 `reconnect()`。
+`whiteboardStateChanged` 只在板号变化时回调，可能不在主线程。空字符串表示板没了。一个房间只放一个 `RTCWhiteboardView`，全屏时挪走这一个视图。`whiteboardDidBecomeReady` 之后才能 `setTool`。直线的颜色用 `setDrawOptions(for: .line, fields:)` 的 `stroke` / `strokeWidth`，不要用 `setPen`。`insertImage(_:)` 会压成 JPEG，长边 1600、超过 1.5MB 会拒绝。要保留 PNG、SVG 或已编码内容，用 `insertImage(dataURL:)`。服务端关闭协作连接（4101–4105）不会自动重连。token 过期（4104 / 4105）先 `updateToken`，再 `reconnect()`。
 
 ---
 
@@ -1593,12 +1593,15 @@ public enum ConnectError: RoomError {
 
 ## 版本与迁移
 
-**1.8.27：** 当前稳定版。通话中只要 live 输出和麦克风已经能采集，SDK 就保住这一对，不再为了回到旧的 `desiredRoute` 改口、钉本机麦或停引擎。路由选择器选已连接的蓝牙 HFP 设备后，live 停在该设备，`desiredAudioRoute` 也跟随它。宿主不必再靠 `acceptSystemRoutePickerSelection()` 才能保住选择结果。只有 live 这一对采不到时才恢复。同一硬件格式只重建一次音频图。退房时会在断开前再报一次会话累计流量。宿主接法与 **1.8.26** 相同。`from: "1.8.26"` 会升到这一版。已经 exact 锁定 `1.8.26` 的工程要改到 `1.8.27`。
-- 验收：路由选择器选已连接手表后，输出停在手表，对端能继续听到本端。日志出现 `[av] path_decision action=keep`，随后 `[av] audio_path phase=capturing`。`desiredAudioRoute` 与 live 一致。
+**1.8.28：** 当前稳定版。本场由本机 `createWhiteboard` 创建的板，`attach` 会把本机 `userId` 作为 `creatorUserId` 交给画布。创建者默认可编辑，后加入的人默认只看。新增 `insertImage(dataURL:)` 和 `replaceImage(dataURL:)`，可插入或替换 PNG、SVG。选中图形改颜色时，`display.allowsFill` 为 true 应 `patchSelection` 的 `fill`，`stroke` 是边框。白板 JWT 的 `room_id` 必须等于板 id。`destroyCollaboration()` 之后不要 `reconnect()`，需要重新 `attach` 或 `reload()`。音频通路与 **1.8.27** 相同。`from: "1.8.27"` 会升到这一版。已经 exact 锁定 `1.8.27` 的工程要改到 `1.8.28`。
+- 验收：创建者 `attach` 后 `creatorUserId` 等于本机 userId，并且可以画。后加入的人默认只看。`insertImage(dataURL:)` 能插入 PNG。选中可填充图形后改颜色，图形内部颜色变化。
 
 ```swift
-.package(url: "https://github.com/quickvo/QuickVO.git", from: "1.8.27")
+.package(url: "https://github.com/quickvo/QuickVO.git", from: "1.8.28")
 ```
+
+**1.8.27：** 通话中只要 live 输出和麦克风已经能采集，SDK 就保住这一对，不再为了回到旧的 `desiredRoute` 改口、钉本机麦或停引擎。路由选择器选已连接的蓝牙 HFP 设备后，live 停在该设备，`desiredAudioRoute` 也跟随它。宿主不必再靠 `acceptSystemRoutePickerSelection()` 才能保住选择结果。只有 live 这一对采不到时才恢复。同一硬件格式只重建一次音频图。退房时会在断开前再报一次会话累计流量。宿主接法与 **1.8.26** 相同。
+- 验收：路由选择器选已连接手表后，输出停在手表，对端能继续听到本端。日志出现 `[av] path_decision action=keep`，随后 `[av] audio_path phase=capturing`。`desiredAudioRoute` 与 live 一致。
 
 **1.8.26：** 修复 1.8.25 进房后对端无声。开麦后如果采集还没出首帧，SDK 先用占位静音保住已发布的音频 mid，首帧到达后再在同一条 sender 上改送活采集，不再重新发布。socket 发布等到进房结果落地。语音房不再预开用不到的视频接收槽。订阅遇到 `Duplicate a=mid` 会先在同一条连接上重试。`.standard` 下路由选择器选扬声器后，输出停在扬声器。白板画布就绪后默认白底和点状网格。宿主接法与 **1.8.25** 相同。这一包在路由选择器选已连接的蓝牙设备后，可能把路由写回扬声器，请改用 **1.8.27**。
 - 验收：对端能听到本端。开麦后日志出现 `[av] audio_path phase=capturing`。采集未出首帧时可以先看到 `[pub] placeholder type=audio`，随后 `[pub] placeholder_to_live`。路由选择器选扬声器后不会立刻回到听筒。

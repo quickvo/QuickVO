@@ -1,9 +1,9 @@
 # QuickVO iOS 白板接入
 
-适用版本：`1.8.27`
+适用版本：`1.8.28`
 
 ```swift
-.package(url: "https://github.com/quickvo/QuickVO.git", from: "1.8.27")
+.package(url: "https://github.com/quickvo/QuickVO.git", from: "1.8.28")
 ```
 
 白板分两层。会议信令负责房间里有没有板；`RTCWhiteboardView` 负责画布。笔画、光标、跟手过程都在白板页里完成，宿主不用转发。
@@ -92,7 +92,7 @@ try await board.attach(
 
 `sdkToken` 必须是白板 JWT，不能为空，也不能拿会议 token 代替。空 token 时 `attach` 立即失败。JWT 需包含 `app_id`、`room_id`、`user_id`，其中 `room_id` 等于板 id。
 
-`attach` 仍接受 `role` 参数，用来兼容旧调用。SDK 不会把 `role` 传给白板页。`canWrite` 只决定收到中继状态前的初始编辑权限。这块板第一个连上的人可编辑，之后进来的人默认只看。后进房的人即使传 `canWrite: true`，连上后仍只能观看，直到自己调 `setWriteEnabled(true)`，或被业务后台授权。
+`attach` 仍接受 `role` 参数，用来兼容旧调用。SDK 不会把 `role` 传给白板页。`canWrite` 只决定收到中继状态前的初始编辑权限。本场由本机 `createWhiteboard` 创建的板，`attach` 会带上 `creatorUserId`。创建者默认可编辑，之后加入的人默认只看。后进房的人即使传 `canWrite: true`，连上后仍只能观看，直到自己调 `setWriteEnabled(true)`，或被业务后台授权。进程重启后，本机不再记得自己创建过这块板，创建者以中继状态为准。
 
 `boardState` 到达前，`board.canWrite` 是 `false`，`board.role` 是 `.viewer`，界面先按只读显示。
 
@@ -228,6 +228,8 @@ try await board.patchSelection([
 ])
 ```
 
+`fill` 是内部颜色，`stroke` 是边框。选中图形后改颜色，若 `display.allowsFill` 为 `true`，应改 `fill`。
+
 - `kind == .none`：隐藏属性面板和浮动按钮
 - 单选一张图片：可换图，也可开关外框
 - 翻转对多选也可做
@@ -237,7 +239,8 @@ try await board.patchSelection([
 - 外框按钮高亮读 `display.imageFrame`。非图片时为 `false`
 
 ```swift
-try await board.replaceImage(image) // 仅当前单选且对象是图片
+try await board.replaceImage(image) // 仅当前单选且对象是图片，会压成 JPEG
+try await board.replaceImage(dataURL: pngOrSvgDataURL) // 保留 PNG / SVG
 try await board.patchSelection(["imageFrame": .bool(true)])
 try await board.patchSelection(["imageFrame": .bool(!(snapshot.display?.imageFrame ?? false))])
 try await board.deleteSelection()   // 单选、多选都可以删
@@ -254,7 +257,8 @@ try await board.pasteSelection()
 ## 8. 插图、撤销、缩放
 
 ```swift
-try await board.insertImage(image)
+try await board.insertImage(image) // 压成 JPEG，长边 1600，超过 1.5MB 拒绝
+try await board.insertImage(dataURL: pngOrSvgDataURL) // 保留 PNG / SVG
 try board.openImagePickerAndInsert()
 try await board.undo()
 try await board.redo()
@@ -270,7 +274,7 @@ let canRedo = try await board.canRedo()
 let canClear = try await board.canClear()
 ```
 
-`insertImage` 把图片插到当前视口中心。`openImagePickerAndInsert` 弹出系统选图并插入视口中心，必须在按钮点击的同步调用里直接调，不要丢进稍后才执行的异步任务，否则 iOS WebView 可能弹不出选图。跨域或宿主自己选图时，继续用 `insertImage`。
+`insertImage` 把图片插到当前视口中心。`insertImage(_:)` 会压成 JPEG。要保留 PNG、SVG 或已经编码好的内容，用 `insertImage(dataURL:)`，参数必须是 `data:image/...`。`openImagePickerAndInsert` 弹出系统选图并插入视口中心，必须在按钮点击的同步调用里直接调，不要丢进稍后才执行的异步任务，否则 iOS WebView 可能弹不出选图。跨域或宿主自己选图时，继续用 `insertImage`。
 
 `clear()` 不弹确认框，清之前先看 `canClear()`。
 
@@ -379,7 +383,7 @@ let roster = try await board.members()
 
 ## 13. 白板创建者
 
-白板创建者由白板页给出，不要从房间信令或会议创建者去猜。创建者是这块白板第一个成功连上中继的人。会议创建者不等于白板创建者。中继仍可把创建者改成只读。只有创建者能 `destroyCollaboration()`。
+白板创建者由白板页给出，不要从房间信令或会议创建者去猜。本场由本机 `createWhiteboard` 创建的板，`attach` 会带上本机 `userId` 作为 `creatorUserId`。加入别人已经建好的板时不带这个字段。会议创建者不等于白板创建者。中继仍可把创建者改成只读。只有创建者能 `destroyCollaboration()`。
 
 `boardReady` 或 `whiteboardDidBecomeReady` 时，创建者可能还没到。`creatorUserId` 为空表示状态帧还没到，继续等，不要显示成“没有创建者”。
 

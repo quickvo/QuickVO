@@ -1,12 +1,12 @@
 # QuickVO iOS 音频通路接入
 
-适用版本：`1.8.27`
+适用版本：`1.8.28`
 
 ```swift
-.package(url: "https://github.com/quickvo/QuickVO.git", from: "1.8.27")
+.package(url: "https://github.com/quickvo/QuickVO.git", from: "1.8.28")
 ```
 
-本文替换旧的路由自救、中断自救和 `audioRouteUnusable` 接法。从 **1.8.24** 起只按这一份合同接入。**1.8.24 开麦后会崩。1.8.25 进房后对端可能无声。1.8.26 在路由选择器选已连接的蓝牙设备后，可能把路由写回扬声器。请升到 1.8.27。** 宿主接法不变。
+本文替换旧的路由自救、中断自救和 `audioRouteUnusable` 接法。从 **1.8.24** 起只按这一份合同接入。**1.8.24 开麦后会崩。1.8.25 进房后对端可能无声。1.8.26 在路由选择器选已连接的蓝牙设备后，可能把路由写回扬声器。请升到 1.8.28。** 宿主接法不变。音频通路与 **1.8.27** 相同。
 
 ---
 
@@ -122,7 +122,7 @@ func audioSessionInterrupt(_ room: RTCRoom, _ type: AVAudioSession.InterruptionT
 
 ---
 
-## 7. 怎么确认接到了 1.8.27
+## 7. 怎么确认接到了 1.8.28
 
 - 开麦后日志出现 `[av] audio_path phase=capturing`
 - 开麦后进程不崩，`audio.device.que` 上没有 `EXC_BREAKPOINT`

@@ -2017,7 +2017,9 @@ public enum RTCWhiteboardError : Foundation::LocalizedError {
   @_Concurrency::MainActor final public func resumeCollaboration() async throws
   @_Concurrency::MainActor final public func openImagePickerAndInsert() throws
   @_Concurrency::MainActor final public func insertImage(_ image: UIKit::UIImage) async throws
+  @_Concurrency::MainActor final public func insertImage(dataURL: Swift::String) async throws
   @_Concurrency::MainActor final public func replaceImage(_ image: UIKit::UIImage) async throws
+  @_Concurrency::MainActor final public func replaceImage(dataURL: Swift::String) async throws
   @_Concurrency::MainActor final public func reload() async throws
   @objc deinit
 }
