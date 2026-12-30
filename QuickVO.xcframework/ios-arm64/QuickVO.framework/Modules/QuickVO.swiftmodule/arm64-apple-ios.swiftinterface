@@ -1407,6 +1407,9 @@ final public class RTCRoom {
   final public var whiteboardId: Swift::String {
     get
   }
+  final public var whiteboardOwner: Swift::String {
+    get
+  }
   final public var whiteboardURL: Swift::String {
     get
   }
