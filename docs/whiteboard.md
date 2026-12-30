@@ -1,9 +1,9 @@
 # QuickVO iOS 白板接入
 
-适用版本：`1.8.26`
+适用版本：`1.8.27`
 
 ```swift
-.package(url: "https://github.com/quickvo/QuickVO.git", from: "1.8.26")
+.package(url: "https://github.com/quickvo/QuickVO.git", from: "1.8.27")
 ```
 
 白板分两层。会议信令负责房间里有没有板；`RTCWhiteboardView` 负责画布。笔画、光标、跟手过程都在白板页里完成，宿主不用转发。

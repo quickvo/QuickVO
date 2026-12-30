@@ -1,12 +1,12 @@
 # QuickVO iOS 音频通路接入
 
-适用版本：`1.8.26`
+适用版本：`1.8.27`
 
 ```swift
-.package(url: "https://github.com/quickvo/QuickVO.git", from: "1.8.26")
+.package(url: "https://github.com/quickvo/QuickVO.git", from: "1.8.27")
 ```
 
-本文替换旧的路由自救、中断自救和 `audioRouteUnusable` 接法。从 **1.8.24** 起只按这一份合同接入。**1.8.24 开麦后会崩。1.8.25 进房后对端可能无声，路由选择器选扬声器也可能被写回听筒。请升到 1.8.26。** 宿主接法不变。
+本文替换旧的路由自救、中断自救和 `audioRouteUnusable` 接法。从 **1.8.24** 起只按这一份合同接入。**1.8.24 开麦后会崩。1.8.25 进房后对端可能无声。1.8.26 在路由选择器选已连接的蓝牙设备后，可能把路由写回扬声器。请升到 1.8.27。** 宿主接法不变。
 
 ---
 
@@ -107,7 +107,7 @@ func audioSessionInterrupt(_ room: RTCRoom, _ type: AVAudioSession.InterruptionT
 ## 5. 仍可调用的旧名字
 
 `setAudioRoute`、`enableSpeaker`、`availableAudioRoutes`、`currentAudioRoute`、`desiredAudioRoute`、`enableMicrophone` 仍可用。它们只是新控制器的门面。  
-`desiredAudioRoute` 表示用户 / CallKit / join 意图。  
+`desiredAudioRoute` 在路由落地后等于当前可采集的 live 输出。宿主不必为了保住选择器结果去调 `acceptSystemRoutePickerSelection()`。
 `audioSessionRouteDidChange` 仍会上报路由变化；麦和采集设备以 `audioPathDidChange` 为准。
 
 ---
@@ -122,7 +122,7 @@ func audioSessionInterrupt(_ room: RTCRoom, _ type: AVAudioSession.InterruptionT
 
 ---
 
-## 7. 怎么确认接到了 1.8.26
+## 7. 怎么确认接到了 1.8.27
 
 - 开麦后日志出现 `[av] audio_path phase=capturing`
 - 开麦后进程不崩，`audio.device.que` 上没有 `EXC_BREAKPOINT`
@@ -131,4 +131,5 @@ func audioSessionInterrupt(_ room: RTCRoom, _ type: AVAudioSession.InterruptionT
 - 蓝牙麦采不到时出现 `phase=recovering`，随后回到本机麦并再次 `capturing`
 - 本机麦也不可用时是 `phase=failed reason=builtInMicUnavailable`
 - `.standard` 下路由选择器选扬声器后，输出停在扬声器，不会立刻回到听筒
+- 路由选择器选已连接且能采集的蓝牙设备后，live 停在该设备，`desiredAudioRoute` 也是该设备。日志出现 `[av] path_decision action=keep`
 - 宿主工程里已无 `audioRouteUnusable`
