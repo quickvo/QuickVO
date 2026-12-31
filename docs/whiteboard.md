@@ -1,9 +1,9 @@
 # QuickVO iOS 白板接入
 
-适用版本：`1.8.29`
+适用版本：`1.8.30`
 
 ```swift
-.package(url: "https://github.com/quickvo/QuickVO.git", from: "1.8.29")
+.package(url: "https://github.com/quickvo/QuickVO.git", from: "1.8.30")
 ```
 
 白板分两层。会议信令负责房间里有没有板；`RTCWhiteboardView` 负责画布。笔画、光标、跟手过程都在白板页里完成，宿主不用转发。
@@ -37,28 +37,28 @@ RTCEngine.create(
 
 一场会议一块板。`room.whiteboardId` 为空表示当前没有板。
 
+房间板 id 只跟服务端。SDK 不再提供创建、加入、离开、销毁房间白板的 RTC 方法，也不再发送 `toggleWhiteboard`。
+
+业务创建成功后，服务端保证随后写入 `room.whiteboardId` 并通知全员。业务 `leave(destroy: true)` 成功后，服务端保证清空 `room.whiteboardId`，并通知包括操作者在内的全员。
+
 ```swift
-// 创建者
-try await room.createWhiteboard(boardId)
-// 不要再调 joinWhiteboard
+// 业务创建成功后，等到 whiteboardStateChanged 给出非空 id
+guard !room.whiteboardId.isEmpty else { return }
 
-// 其他人：等到 whiteboardStateChanged 给出非空 id
-try await room.joinWhiteboard(room.whiteboardId)
-
-try await room.quitWhiteboard(room.whiteboardId)     // 只离开，不销毁
-try await room.destroyWhiteboard(room.whiteboardId)  // 销毁房间层这块板
+// 本机离开画布：业务 leave(destroy: false)，再 leaveCollaboration() 或 detach
+// 销毁整块板：业务 leave(destroy: true)，再等到 room.whiteboardId 为空
 ```
 
 | 回调 / 属性 | 含义 |
 |---|---|
 | `room.whiteboardId` | 当前板 id，没有板时为 `""` |
 | `room.whiteboardOwner` | 房间层创建者。没有板时为空。旧服务端不带该字段时也可能为空，表示未知 |
-| `whiteboardStateChanged(room, whiteboardId)` | 开板或关板时回调。空串表示板被关掉。创建窗口内的空状态不是关板 |
+| `whiteboardStateChanged(room, whiteboardId)` | 开板或关板时回调。空串表示板被关掉 |
 | 房间结束 | 看 `didClose`。画布会收到 `whiteboardDidEnd` |
 
-创建者在 `createWhiteboard` 成功后就可以 `attach`。其他人必须先 `joinWhiteboard`，且 id 必须等于 `room.whiteboardId`。创建接法见 [whiteboard-1.8.29.md](whiteboard-1.8.29.md)。
+创建者和其他人都等到非空 `room.whiteboardId` 后再 `attach`。创建接法见 [whiteboard-1.8.30.md](whiteboard-1.8.30.md)。
 
-`destroyWhiteboard` 成功后，本机 `room.whiteboardId` 会变成 `""`，并回调 `whiteboardStateChanged(room, "")`。销毁后不必再调 `quitWhiteboard`。主持人用同一个会议号重新开板时，即使 id 和上次相同，也会再次回调非空 id。其他人要重新 `joinWhiteboard` 再 `attach`。
+业务销毁成功后，本机 `room.whiteboardId` 会变成 `""`，并回调 `whiteboardStateChanged(room, "")`。主持人用同一个会议号重新开板时，即使 id 和上次相同，也会再次回调非空 id。其他人要重新等到非空 id 再 `attach`。
 
 白板 JWT 里的 `room_id` 必须等于这块板的 id，也必须等于进房时传给画布的板 id。板 id 和会议号不同时，发票用板 id，不用会议号。
 
@@ -67,10 +67,10 @@ try await room.destroyWhiteboard(room.whiteboardId)  // 销毁房间层这块板
 ```swift
 let result = try await board.destroyCollaboration()
 guard result.success else { return }
-try await room.destroyWhiteboard(room.whiteboardId)
+// 业务 leave(destroy: true) 成功后，等到 room.whiteboardId 为空
 ```
 
-先销毁中继上的板，其他人会收到 `whiteboardDidDestroy` 和关闭码 `4108`。再销毁房间信令上的板，其他人会收到 `whiteboardStateChanged(room, "")`。不要先调 `room.destroyWhiteboard`，否则本机画布会被拆掉，画布销毁就调不成了。
+先销毁中继上的板，其他人会收到 `whiteboardDidDestroy` 和关闭码 `4108`。再由业务销毁让服务端清空房间板 id，全员会收到 `whiteboardStateChanged(room, "")`。不要先拆画布再销毁中继，否则画布销毁就调不成了。
 
 只让本机离开画布、别人继续用这块板时，不要走上面的销毁流程。见第 10 节 `leaveCollaboration()`。
 
@@ -93,7 +93,7 @@ try await board.attach(
 
 `sdkToken` 必须是白板 JWT，不能为空，也不能拿会议 token 代替。空 token 时 `attach` 立即失败。JWT 需包含 `app_id`、`room_id`、`user_id`，其中 `room_id` 等于板 id。
 
-`attach` 仍接受 `role` 参数，用来兼容旧调用。SDK 不会把 `role` 传给白板页。`canWrite` 只决定收到中继状态前的初始编辑权限。`attach` 在 `room.whiteboardOwner` 是本机，或 owner 未知且本机场次创建过这块板时，会带上 `creatorUserId`。创建者默认可编辑，之后加入的人默认只看。后进房的人即使传 `canWrite: true`，连上后仍只能观看，直到自己调 `setWriteEnabled(true)`，或被业务后台授权。
+`attach` 仍接受 `role` 参数，用来兼容旧调用。SDK 不会把 `role` 传给白板页。`canWrite` 只决定收到中继状态前的初始编辑权限。`attach` 在 `room.whiteboardOwner` 是本机时，会带上 `creatorUserId`。创建者默认可编辑，之后加入的人默认只看。后进房的人即使传 `canWrite: true`，连上后仍只能观看，直到自己调 `setWriteEnabled(true)`，或被业务后台授权。
 
 `boardState` 到达前，`board.canWrite` 是 `false`，`board.role` 是 `.viewer`，界面先按只读显示。
 
@@ -344,7 +344,7 @@ try await board.reload()              // 重载页面后再连
 - 成员、创建者、跟随、最新编辑被清空
 - 本地画布内容保留。之后的编辑只在本地生效，不会同步给其他人
 - `board.leftCollaboration` 变为 `true`，连接状态变为 `.idle`
-- 不会调用 `room.quitWhiteboard`，也不会销毁这块板
+- 不会销毁这块板
 
 未进房时调用没有副作用。离开后不要调 `reconnect()`，应调 `resumeCollaboration()` 或 `reload()`。`leaveCollaboration()` 也不等于 `detach()`：画布还在，只是不再协作。
 
@@ -357,7 +357,7 @@ func whiteboardDidDestroy(_ board: RTCWhiteboardView)
 
 非创建者调用时 `success == false`，连接保持。销毁成功后，所有人都会收到 `whiteboardDidDestroy`，连接以 `4108` 关闭。本地画布笔迹不会自动清掉。SDK 会清掉创建者、成员权限、跟随和最新编辑，并禁止 `reconnect()`。宿主收到后自行关闭白板，或重新开板后再 `attach` / `reload()`。
 
-`destroyCollaboration()` 不会调用 `room.destroyWhiteboard`。会议里要让房间也变成没有板，还要再调房间销毁。
+`destroyCollaboration()` 只拆中继上的板。会议里要让房间也变成没有板，还要再走业务销毁，并等到 `room.whiteboardId` 为空。
 
 ## 11. Token
 
@@ -384,7 +384,7 @@ let roster = try await board.members()
 
 ## 13. 白板创建者
 
-白板创建者优先看 `room.whiteboardOwner`，画布就绪后再以 `board.creatorUserId` 为准。不要从会议创建者去猜。`attach` 在房间 owner 是本机，或 owner 未知且本机场次创建过这块板时，会带上本机 `userId` 作为 `creatorUserId`。加入别人已经建好的板时不带这个字段。空的 `room.whiteboardOwner` 表示未知，不表示没有创建者。会议创建者不等于白板创建者。中继仍可把创建者改成只读。只有创建者能 `destroyCollaboration()`。
+白板创建者优先看 `room.whiteboardOwner`，画布就绪后再以 `board.creatorUserId` 为准。不要从会议创建者去猜。`attach` 在房间 owner 是本机时，会带上本机 `userId` 作为 `creatorUserId`。加入别人已经建好的板时不带这个字段。空的 `room.whiteboardOwner` 表示未知，不表示没有创建者。会议创建者不等于白板创建者。中继仍可把创建者改成只读。只有创建者能 `destroyCollaboration()`。
 
 `boardReady` 或 `whiteboardDidBecomeReady` 时，创建者可能还没到。`creatorUserId` 为空表示状态帧还没到，继续等，不要显示成“没有创建者”。
 

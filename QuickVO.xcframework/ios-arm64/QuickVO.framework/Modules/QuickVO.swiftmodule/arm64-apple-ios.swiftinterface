@@ -1441,10 +1441,6 @@ extension QuickVO::RTCRoom {
   final public func forbidWith(_ action: [QuickVO::PaticipantForbidAction]) async throws
   final public func updateSpeech(_ option: QuickVO::RoomSpeechOption) async throws
   final public func setLocalSpeechRecognition(_ enabled: Swift::Bool) async throws
-  final public func createWhiteboard(_ id: Swift::String) async throws
-  final public func destroyWhiteboard(_ id: Swift::String) async throws
-  final public func joinWhiteboard(_ id: Swift::String) async throws
-  final public func quitWhiteboard(_ id: Swift::String) async throws
 }
 extension QuickVO::RTCRoom {
   final public func simulcast(_ userData: [QuickVO::RoomUserSubData]) async throws
@@ -2386,8 +2382,6 @@ public enum ConnectError : QuickVO::RoomError {
   case trackNotPublished([QuickVO::RoomUserSubData])
   case simulcastNoSFUTrack
   case endpointNotConfigured
-  case whiteboardAlreadyExists
-  case whiteboardUnavailable
   case microphoneUnavailable(Swift::String)
   case transport(QuickVO::TransportLeg, QuickVO::TransportFailure)
   public var description: Swift::String {
